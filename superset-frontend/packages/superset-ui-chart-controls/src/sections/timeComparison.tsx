@@ -16,8 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { t } from '@apache-superset/core';
-import { ComparisonType } from '@superset-ui/core';
+import { t, ComparisonType } from '@superset-ui/core';
 
 import {
   ControlPanelSectionConfig,

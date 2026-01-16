@@ -17,9 +17,8 @@
  * under the License.
  */
 import { ControlHeader } from '@superset-ui/chart-controls';
-import { t } from '@apache-superset/core';
-import { css, styled } from '@apache-superset/core/ui';
-import { Popover } from '@superset-ui/core/components';
+import { css, styled, t } from '@superset-ui/core';
+import Popover from 'src/components/Popover';
 import { FC, useState } from 'react';
 import { EditItem, LayerConf, LayerConfigsControlProps } from './types';
 import LayerConfigsPopoverContent from './LayerConfigsPopoverContent';
@@ -33,7 +32,7 @@ export const StyledFlatLayerTree = styled(FlatLayerTree)`
     border: solid;
     border-width: 1px;
     border-radius: ${theme.borderRadius}px;
-    border-color: ${theme.colorBorderSecondary};
+    border-color: ${theme.colors.grayscale.light2};
 
     & .add-layer-btn {
       display: flex;
@@ -41,13 +40,13 @@ export const StyledFlatLayerTree = styled(FlatLayerTree)`
 
       margin: 4px;
 
-      color: ${theme.colorTextSecondary};
-      font-size: ${theme.fontSizeSM}px;
-      font-weight: ${theme.fontWeightNormal};
+      color: ${theme.colors.grayscale.light1};
+      font-size: ${theme.typography.sizes.s}px;
+      font-weight: ${theme.typography.weights.normal};
 
       &:hover {
-        background-color: ${theme.colorFillTertiary};
-        border-color: ${theme.colorBorderSecondary};
+        background-color: ${theme.colors.grayscale.light4};
+        border-color: ${theme.colors.grayscale.light2};
       }
     }
 

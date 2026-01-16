@@ -28,18 +28,7 @@ import { Router } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
 import fetchMock from 'fetch-mock';
 import * as hooks from 'src/views/CRUD/hooks';
-import handleResourceExport from 'src/utils/export';
 import DashboardTable from './DashboardTable';
-
-// Mock the export module
-jest.mock('src/utils/export', () => ({
-  __esModule: true,
-  default: jest.fn(),
-}));
-
-const mockExport = handleResourceExport as jest.MockedFunction<
-  typeof handleResourceExport
->;
 
 jest.mock('src/views/CRUD/utils', () => ({
   ...jest.requireActual('src/views/CRUD/utils'),
@@ -105,402 +94,256 @@ const defaultProps = {
   otherTabTitle: 'Examples',
 };
 
-const history = createMemoryHistory();
-const store = configureStore({
-  reducer: {
-    dashboards: (state = { dashboards: [] }) => state,
-  },
-  preloadedState: {
-    dashboards: {
-      dashboards: mockDashboards,
+describe('DashboardTable', () => {
+  const history = createMemoryHistory();
+  const store = configureStore({
+    reducer: {
+      dashboards: (state = { dashboards: [] }) => state,
     },
-  },
-});
+    preloadedState: {
+      dashboards: {
+        dashboards: mockDashboards,
+      },
+    },
+  });
 
-beforeEach(() => {
-  jest.spyOn(SupersetClient, 'get').mockImplementation(() =>
-    Promise.resolve({
-      json: {
+  beforeEach(() => {
+    jest.spyOn(SupersetClient, 'get').mockImplementation(() =>
+      Promise.resolve({
+        json: {
+          result: mockDashboards[0],
+        },
+        response: new Response(),
+      }),
+    );
+
+    fetchMock.get(
+      'glob:*/api/v1/dashboard/*',
+      {
         result: mockDashboards[0],
       },
-      response: new Response(),
-    }),
-  );
+      { overwriteRoutes: true },
+    ); // Add overwriteRoutes option
 
-  fetchMock.get(
-    'glob:*/api/v1/dashboard/*',
-    {
-      result: mockDashboards[0],
-    },
-    { overwriteRoutes: true },
-  ); // Add overwriteRoutes option
-
-  // Mock loading state for first render
-  jest.spyOn(hooks, 'useListViewResource').mockImplementationOnce(() => ({
-    state: {
-      loading: true,
-      resourceCollection: [],
-      resourceCount: 0,
-      bulkSelectEnabled: false,
-      lastFetched: undefined,
-    },
-    setResourceCollection: jest.fn(),
-    hasPerm: jest.fn().mockReturnValue(true),
-    refreshData: jest.fn(),
-    fetchData: jest.fn(),
-    toggleBulkSelect: jest.fn(),
-  }));
-});
-
-test('renders loading state initially', () => {
-  render(
-    <Router history={history}>
-      <DashboardTable {...defaultProps} />
-    </Router>,
-    { store },
-  );
-  expect(screen.getByRole('img', { name: 'empty' })).toBeInTheDocument();
-});
-
-test('renders empty state when no dashboards', async () => {
-  render(
-    <Router history={history}>
-      <DashboardTable {...defaultProps} />
-    </Router>,
-    { store },
-  );
-
-  await waitFor(() => {
-    expect(screen.getByText('No results')).toBeInTheDocument();
+    // Mock loading state for first render
+    jest.spyOn(hooks, 'useListViewResource').mockImplementationOnce(() => ({
+      state: {
+        loading: true,
+        resourceCollection: [],
+        resourceCount: 0,
+        bulkSelectEnabled: false,
+        lastFetched: undefined,
+      },
+      setResourceCollection: jest.fn(),
+      hasPerm: jest.fn().mockReturnValue(true),
+      refreshData: jest.fn(),
+      fetchData: jest.fn(),
+      toggleBulkSelect: jest.fn(),
+    }));
   });
-});
 
-test('renders dashboard cards when data is loaded', async () => {
-  jest.spyOn(hooks, 'useListViewResource').mockImplementation(() => ({
-    state: {
-      loading: false,
-      resourceCollection: mockDashboards,
-      resourceCount: mockDashboards.length,
-      bulkSelectEnabled: false,
-      lastFetched: new Date().toISOString(),
-    },
-    setResourceCollection: jest.fn(),
-    hasPerm: jest.fn().mockReturnValue(true),
-    refreshData: jest.fn(),
-    fetchData: jest.fn(),
-    toggleBulkSelect: jest.fn(),
-  }));
+  it('renders loading state initially', () => {
+    render(
+      <Router history={history}>
+        <DashboardTable {...defaultProps} />
+      </Router>,
+      { store },
+    );
+    expect(screen.getByRole('img', { name: 'empty' })).toBeInTheDocument();
+  });
 
-  render(
-    <Router history={history}>
-      <DashboardTable {...defaultProps} mine={mockDashboards} />
-    </Router>,
-    { store },
-  );
+  it('renders empty state when no dashboards', async () => {
+    render(
+      <Router history={history}>
+        <DashboardTable {...defaultProps} />
+      </Router>,
+      { store },
+    );
 
-  await waitFor(() => {
-    mockDashboards.forEach(dashboard => {
-      expect(screen.getByText(dashboard.dashboard_title)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('No results')).toBeInTheDocument();
     });
   });
-});
 
-test('switches to Mine tab correctly', async () => {
-  const props = {
-    ...defaultProps,
-    mine: mockDashboards,
-  };
+  it('renders dashboard cards when data is loaded', async () => {
+    jest.spyOn(hooks, 'useListViewResource').mockImplementation(() => ({
+      state: {
+        loading: false,
+        resourceCollection: mockDashboards,
+        resourceCount: mockDashboards.length,
+        bulkSelectEnabled: false,
+        lastFetched: new Date().toISOString(),
+      },
+      setResourceCollection: jest.fn(),
+      hasPerm: jest.fn().mockReturnValue(true),
+      refreshData: jest.fn(),
+      fetchData: jest.fn(),
+      toggleBulkSelect: jest.fn(),
+    }));
 
-  render(
-    <Router history={history}>
-      <DashboardTable {...props} />
-    </Router>,
-    { store },
-  );
+    render(
+      <Router history={history}>
+        <DashboardTable {...defaultProps} mine={mockDashboards} />
+      </Router>,
+      { store },
+    );
 
-  const mineTab = screen.getByRole('menuitem', { name: /mine/i });
-  await userEvent.click(mineTab);
-  await waitFor(() => {
-    expect(mineTab).toHaveClass('ant-menu-item-selected');
-  });
-});
-
-test('handles create dashboard button click', async () => {
-  const assignMock = jest.fn();
-  Object.defineProperty(window, 'location', {
-    value: { assign: assignMock },
-    writable: true,
-  });
-
-  render(
-    <Router history={history}>
-      <DashboardTable {...defaultProps} />
-    </Router>,
-    { store },
-  );
-
-  const createButton = screen.getByRole('button', { name: /dashboard$/i });
-  await userEvent.click(createButton);
-  expect(assignMock).toHaveBeenCalledWith('/dashboard/new');
-});
-
-test('switches to Other tab when available', async () => {
-  const props = {
-    ...defaultProps,
-    otherTabData: mockDashboards,
-    otherTabTitle: 'Examples',
-  };
-
-  render(
-    <Router history={history}>
-      <DashboardTable {...props} />
-    </Router>,
-    { store },
-  );
-
-  const otherTab = screen.getByRole('tab', { name: 'Examples' });
-  await userEvent.click(otherTab);
-  expect(otherTab).toHaveClass('active');
-});
-
-test('handles bulk dashboard export with correct ID and shows spinner', async () => {
-  // Mock export to take some time before calling the done callback
-  mockExport.mockImplementation(
-    (resource: string, ids: number[], done: () => void) =>
-      new Promise(resolve => {
-        setTimeout(() => {
-          done();
-          resolve();
-        }, 100);
-      }),
-  );
-
-  const props = {
-    ...defaultProps,
-    mine: mockDashboards,
-  };
-
-  jest.spyOn(hooks, 'useListViewResource').mockImplementation(() => ({
-    state: {
-      loading: false,
-      resourceCollection: mockDashboards,
-      resourceCount: mockDashboards.length,
-      bulkSelectEnabled: false,
-      lastFetched: new Date().toISOString(),
-    },
-    setResourceCollection: jest.fn(),
-    hasPerm: jest.fn().mockReturnValue(true),
-    refreshData: jest.fn(),
-    fetchData: jest.fn(),
-    toggleBulkSelect: jest.fn(),
-  }));
-
-  render(
-    <Router history={history}>
-      <DashboardTable {...props} />
-    </Router>,
-    { store },
-  );
-
-  const moreOptionsButton = screen.getAllByRole('img', {
-    name: 'more',
-  })[0];
-  await userEvent.click(moreOptionsButton);
-
-  // Wait for dropdown menu to appear
-  await waitFor(() => {
-    expect(screen.getByText('Export')).toBeInTheDocument();
+    await waitFor(() => {
+      mockDashboards.forEach(dashboard => {
+        expect(screen.getByText(dashboard.dashboard_title)).toBeInTheDocument();
+      });
+    });
   });
 
-  const exportOption = screen.getByText('Export');
-  await userEvent.click(exportOption);
+  it('switches to Mine tab correctly', async () => {
+    const props = {
+      ...defaultProps,
+      mine: mockDashboards,
+    };
 
-  // Verify spinner shows up during export
-  await waitFor(() => {
+    render(
+      <Router history={history}>
+        <DashboardTable {...props} />
+      </Router>,
+      { store },
+    );
+
+    const mineTab = screen.getByRole('menuitem', { name: /mine/i });
+    await userEvent.click(mineTab);
+    await waitFor(() => {
+      expect(mineTab).toHaveClass('ant-menu-item-selected');
+    });
+  });
+
+  it('handles create dashboard button click', async () => {
+    const assignMock = jest.fn();
+    Object.defineProperty(window, 'location', {
+      value: { assign: assignMock },
+      writable: true,
+    });
+
+    render(
+      <Router history={history}>
+        <DashboardTable {...defaultProps} />
+      </Router>,
+      { store },
+    );
+
+    const createButton = screen.getByRole('button', { name: /dashboard$/i });
+    await userEvent.click(createButton);
+    expect(assignMock).toHaveBeenCalledWith('/dashboard/new');
+  });
+
+  it('switches to Other tab when available', async () => {
+    const props = {
+      ...defaultProps,
+      otherTabData: mockDashboards,
+      otherTabTitle: 'Examples',
+    };
+
+    render(
+      <Router history={history}>
+        <DashboardTable {...props} />
+      </Router>,
+      { store },
+    );
+
+    const otherTab = screen.getByRole('tab', { name: 'Examples' });
+    await userEvent.click(otherTab);
+    expect(otherTab).toHaveClass('active');
+  });
+
+  it('handles bulk dashboard export', async () => {
+    const props = {
+      ...defaultProps,
+      mine: mockDashboards,
+    };
+
+    render(
+      <Router history={history}>
+        <DashboardTable {...props} />
+      </Router>,
+      { store },
+    );
+
+    const moreOptionsButton = screen.getAllByRole('img', {
+      name: 'more-vert',
+    })[0];
+    await userEvent.click(moreOptionsButton);
+
+    // Wait for dropdown menu to appear
+    await waitFor(() => {
+      expect(screen.getByText('Export')).toBeInTheDocument();
+    });
+
+    const exportOption = screen.getByText('Export');
+    await userEvent.click(exportOption);
+
     expect(screen.getByRole('status')).toBeInTheDocument();
   });
 
-  // Verify the export was called with correct parameters
-  expect(mockExport).toHaveBeenCalledWith(
-    'dashboard',
-    [1],
-    expect.any(Function),
-  );
+  it('handles dashboard deletion confirmation', async () => {
+    const props = {
+      ...defaultProps,
+      mine: mockDashboards,
+    };
 
-  // Wait for export to complete and spinner to disappear
-  await waitFor(
-    () => {
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    },
-    { timeout: 3000 },
-  );
-});
+    const refreshDataMock = jest.fn();
+    jest.spyOn(hooks, 'useListViewResource').mockImplementation(() => ({
+      state: {
+        loading: false,
+        resourceCollection: mockDashboards,
+        resourceCount: mockDashboards.length,
+        bulkSelectEnabled: false,
+        lastFetched: new Date().toISOString(),
+      },
+      setResourceCollection: jest.fn(),
+      hasPerm: jest.fn().mockReturnValue(true),
+      refreshData: refreshDataMock,
+      fetchData: jest.fn(),
+      toggleBulkSelect: jest.fn(),
+    }));
 
-test('handles dashboard deletion confirmation', async () => {
-  const props = {
-    ...defaultProps,
-    mine: mockDashboards,
-  };
+    render(
+      <Router history={history}>
+        <DashboardTable {...props} />
+      </Router>,
+      { store },
+    );
 
-  const refreshDataMock = jest.fn();
-  jest.spyOn(hooks, 'useListViewResource').mockImplementation(() => ({
-    state: {
-      loading: false,
-      resourceCollection: mockDashboards,
-      resourceCount: mockDashboards.length,
-      bulkSelectEnabled: false,
-      lastFetched: new Date().toISOString(),
-    },
-    setResourceCollection: jest.fn(),
-    hasPerm: jest.fn().mockReturnValue(true),
-    refreshData: refreshDataMock,
-    fetchData: jest.fn(),
-    toggleBulkSelect: jest.fn(),
-  }));
+    const moreOptionsButton = screen.getAllByLabelText('more-vert')[0];
+    await userEvent.click(moreOptionsButton);
 
-  render(
-    <Router history={history}>
-      <DashboardTable {...props} />
-    </Router>,
-    { store },
-  );
+    await waitFor(() => {
+      expect(screen.getByText('Delete')).toBeInTheDocument();
+    });
 
-  const moreOptionsButton = screen.getAllByLabelText('more')[0];
-  await userEvent.click(moreOptionsButton);
+    const deleteOption = screen.getByText('Delete');
+    await userEvent.click(deleteOption);
 
-  await waitFor(() => {
-    expect(screen.getByText('Delete')).toBeInTheDocument();
-  });
+    // Verify Delete button is initially disabled
+    const confirmDeleteButton = screen.getByTestId('modal-confirm-button');
+    expect(confirmDeleteButton).toBeDisabled();
 
-  const deleteOption = screen.getByText('Delete');
-  await userEvent.click(deleteOption);
+    // Type DELETE in the confirmation input
+    const deleteInput = screen.getByTestId('delete-modal-input');
+    await userEvent.type(deleteInput, 'DELETE');
 
-  // Verify Delete button is initially disabled
-  const confirmDeleteButton = screen.getByTestId('modal-confirm-button');
-  expect(confirmDeleteButton).toBeDisabled();
+    // Verify Delete button becomes enabled
+    await waitFor(() => {
+      expect(confirmDeleteButton).toBeEnabled();
+    });
 
-  // Type DELETE in the confirmation input
-  const deleteInput = screen.getByTestId('delete-modal-input');
-  await userEvent.type(deleteInput, 'DELETE');
+    // Click the now-enabled Delete button
+    await userEvent.click(confirmDeleteButton);
 
-  // Verify Delete button becomes enabled
-  await waitFor(() => {
-    expect(confirmDeleteButton).toBeEnabled();
-  });
+    await waitFor(
+      () => {
+        expect(refreshDataMock).toHaveBeenCalled();
+      },
+      { timeout: 3000 },
+    );
 
-  // Click the now-enabled Delete button
-  await userEvent.click(confirmDeleteButton);
-
-  await waitFor(
-    () => {
-      expect(refreshDataMock).toHaveBeenCalled();
-    },
-    { timeout: 3000 },
-  );
-
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-});
-
-test('passes correct parameters to handleDashboardDelete for Other tab', async () => {
-  const mockHandleDashboardDelete =
-    require('src/views/CRUD/utils').handleDashboardDelete;
-  mockHandleDashboardDelete.mockClear();
-
-  const refreshDataMock = jest.fn();
-  const fetchDataMock = jest.fn().mockName('getData');
-
-  jest.spyOn(hooks, 'useListViewResource').mockImplementation(() => ({
-    state: {
-      loading: false,
-      resourceCollection: mockDashboards,
-      resourceCount: mockDashboards.length,
-      bulkSelectEnabled: false,
-      lastFetched: new Date().toISOString(),
-    },
-    setResourceCollection: jest.fn(),
-    hasPerm: jest.fn().mockReturnValue(true),
-    refreshData: refreshDataMock,
-    fetchData: fetchDataMock,
-    toggleBulkSelect: jest.fn(),
-  }));
-
-  const props = {
-    ...defaultProps,
-    otherTabData: mockDashboards,
-    otherTabTitle: 'All',
-  };
-
-  render(
-    <Router history={history}>
-      <DashboardTable {...props} />
-    </Router>,
-    { store },
-  );
-
-  await waitFor(() => {
-    expect(screen.getByText('Test Dashboard 1')).toBeInTheDocument();
-  });
-
-  const otherTab = screen.getByRole('tab', { name: 'All' });
-  await userEvent.click(otherTab);
-
-  await waitFor(() => {
-    expect(screen.getByText('Test Dashboard 1')).toBeInTheDocument();
-  });
-
-  const moreOptionsButtons = screen.getAllByLabelText(/more|options/i);
-  expect(moreOptionsButtons.length).toBeGreaterThan(0);
-
-  await userEvent.click(moreOptionsButtons[0]);
-
-  await waitFor(() => {
-    expect(screen.getByText('Delete')).toBeInTheDocument();
-  });
-
-  const deleteOption = screen.getByText('Delete');
-  await userEvent.click(deleteOption);
-
-  await waitFor(() => {
-    expect(screen.getByText('Please confirm')).toBeInTheDocument();
-    expect(screen.getByTestId('delete-modal-input')).toBeInTheDocument();
-  });
-
-  const deleteInput = screen.getByTestId('delete-modal-input');
-  await userEvent.type(deleteInput, 'DELETE');
-
-  const confirmDeleteButton = screen.getByTestId('modal-confirm-button');
-
-  await waitFor(() => {
-    expect(confirmDeleteButton).toBeEnabled();
-  });
-
-  await userEvent.click(confirmDeleteButton);
-
-  await waitFor(() => {
-    expect(mockHandleDashboardDelete).toHaveBeenCalled();
-  });
-
-  expect(mockHandleDashboardDelete).toHaveBeenCalledWith(
-    expect.objectContaining({
-      id: 1,
-      dashboard_title: 'Test Dashboard 1',
-    }),
-    expect.any(Function),
-    expect.any(Function),
-    expect.any(Function),
-    'Other',
-    mockUser.userId,
-    expect.any(Function),
-  );
-
-  const lastCall = mockHandleDashboardDelete.mock.calls[0];
-  const getDataParam = lastCall[6];
-
-  getDataParam('Other');
-  expect(fetchDataMock).toHaveBeenCalledWith({
-    filters: [],
-    pageIndex: 0,
-    pageSize: 5,
-    sortBy: [{ desc: true, id: 'changed_on_delta_humanized' }],
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

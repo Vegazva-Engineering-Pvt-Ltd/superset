@@ -17,8 +17,7 @@
  * under the License.
  */
 import { Dispatch } from 'redux';
-import { t } from '@apache-superset/core';
-import { makeApi, getClientErrorObject } from '@superset-ui/core';
+import { makeApi, t, getErrorText } from '@superset-ui/core';
 import { addDangerToast } from 'src/components/MessageToasts/actions';
 import {
   ChartConfiguration,
@@ -29,20 +28,11 @@ import {
 } from 'src/dashboard/types';
 import { onSave } from './dashboardState';
 
-const createUpdateDashboardApi = (id: number) =>
-  makeApi<
-    Partial<DashboardInfo>,
-    { result: Partial<DashboardInfo>; last_modified_time: number }
-  >({
-    method: 'PUT',
-    endpoint: `/api/v1/dashboard/${id}`,
-  });
-
 export const DASHBOARD_INFO_UPDATED = 'DASHBOARD_INFO_UPDATED';
 export const DASHBOARD_INFO_FILTERS_CHANGED = 'DASHBOARD_INFO_FILTERS_CHANGED';
 
 // updates partially changed dashboard info
-export function dashboardInfoChanged(newInfo: Partial<DashboardInfo>) {
+export function dashboardInfoChanged(newInfo: { metadata: any }) {
   return { type: DASHBOARD_INFO_UPDATED, newInfo };
 }
 
@@ -70,7 +60,14 @@ export const saveChartConfiguration =
     });
     const { id, metadata } = getState().dashboardInfo;
 
-    const updateDashboard = createUpdateDashboardApi(id);
+    // TODO extract this out when makeApi supports url parameters
+    const updateDashboard = makeApi<
+      Partial<DashboardInfo>,
+      { result: DashboardInfo }
+    >({
+      method: 'PUT',
+      endpoint: `/api/v1/dashboard/${id}`,
+    });
 
     try {
       const response = await updateDashboard({
@@ -84,7 +81,7 @@ export const saveChartConfiguration =
       });
       dispatch(
         dashboardInfoChanged({
-          metadata: JSON.parse(response.result.json_metadata || '{}'),
+          metadata: JSON.parse(response.result.json_metadata),
         }),
       );
       dispatch({
@@ -119,7 +116,13 @@ export function setCrossFiltersEnabled(crossFiltersEnabled: boolean) {
 export function saveFilterBarOrientation(orientation: FilterBarOrientation) {
   return async (dispatch: Dispatch, getState: () => RootState) => {
     const { id, metadata } = getState().dashboardInfo;
-    const updateDashboard = createUpdateDashboardApi(id);
+    const updateDashboard = makeApi<
+      Partial<DashboardInfo>,
+      { result: Partial<DashboardInfo>; last_modified_time: number }
+    >({
+      method: 'PUT',
+      endpoint: `/api/v1/dashboard/${id}`,
+    });
     try {
       const response = await updateDashboard({
         json_metadata: JSON.stringify({
@@ -139,33 +142,23 @@ export function saveFilterBarOrientation(orientation: FilterBarOrientation) {
         dispatch(onSave(lastModifiedTime));
       }
     } catch (errorObject) {
-      const { error } = await getClientErrorObject(errorObject);
-      dispatch(
-        addDangerToast(
-          t(
-            'Sorry, there was an error saving this dashboard: %s',
-            error || 'Bad Request',
-          ),
-        ),
-      );
+      const errorText = await getErrorText(errorObject, 'dashboard');
+      dispatch(addDangerToast(errorText));
       throw errorObject;
     }
   };
 }
 
 export function saveCrossFiltersSetting(crossFiltersEnabled: boolean) {
-  return async function saveCrossFiltersSettingThunk(
-    dispatch: Dispatch,
-    getState: () => RootState,
-  ) {
+  return async (dispatch: Dispatch, getState: () => RootState) => {
     const { id, metadata } = getState().dashboardInfo;
-
-    const previousCrossFiltersEnabled =
-      getState().dashboardInfo.crossFiltersEnabled;
-
-    dispatch(setCrossFiltersEnabled(crossFiltersEnabled));
-    const updateDashboard = createUpdateDashboardApi(id);
-
+    const updateDashboard = makeApi<
+      Partial<DashboardInfo>,
+      { result: Partial<DashboardInfo>; last_modified_time: number }
+    >({
+      method: 'PUT',
+      endpoint: `/api/v1/dashboard/${id}`,
+    });
     try {
       const response = await updateDashboard({
         json_metadata: JSON.stringify({
@@ -173,29 +166,19 @@ export function saveCrossFiltersSetting(crossFiltersEnabled: boolean) {
           cross_filters_enabled: crossFiltersEnabled,
         }),
       });
-
       const updatedDashboard = response.result;
       const lastModifiedTime = response.last_modified_time;
-
       if (updatedDashboard.json_metadata) {
         const metadata = JSON.parse(updatedDashboard.json_metadata);
         dispatch(setCrossFiltersEnabled(metadata.cross_filters_enabled));
       }
-
       if (lastModifiedTime) {
         dispatch(onSave(lastModifiedTime));
       }
-
-      dispatch(
-        dashboardInfoChanged({
-          metadata: JSON.parse(response.result.json_metadata || '{}'),
-        }),
-      );
-      return response;
-    } catch (err) {
-      dispatch(setCrossFiltersEnabled(previousCrossFiltersEnabled));
-      dispatch(addDangerToast(t('Failed to save cross-filters setting')));
-      throw err;
+    } catch (errorObject) {
+      const errorText = await getErrorText(errorObject, 'dashboard');
+      dispatch(addDangerToast(errorText));
+      throw errorObject;
     }
   };
 }

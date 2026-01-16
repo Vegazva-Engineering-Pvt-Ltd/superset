@@ -19,9 +19,8 @@
 import { RefObject, useEffect, useRef, KeyboardEvent } from 'react';
 
 import { useSelector } from 'react-redux';
-import { t } from '@apache-superset/core';
-import { useTheme } from '@apache-superset/core/ui';
-import { List, Popover } from '@superset-ui/core/components';
+import { t, useTheme } from '@superset-ui/core';
+import Popover from 'src/components/Popover';
 import {
   FiltersContainer,
   FiltersDetailsContainer,
@@ -159,19 +158,14 @@ const DetailsPanelPopover = ({
               {t('Applied filters (%d)', appliedIndicators.length)}
             </SectionName>
             <FiltersContainer>
-              <List
-                dataSource={appliedIndicators}
-                renderItem={indicator => (
-                  <List.Item>
-                    <FilterIndicator
-                      ref={el => indicatorRefs.current.push(el)}
-                      key={indicatorKey(indicator)}
-                      indicator={indicator}
-                      onClick={onHighlightFilterSource}
-                    />
-                  </List.Item>
-                )}
-              />
+              {appliedIndicators.map(indicator => (
+                <FilterIndicator
+                  ref={el => indicatorRefs.current.push(el)}
+                  key={indicatorKey(indicator)}
+                  indicator={indicator}
+                  onClick={onHighlightFilterSource}
+                />
+              ))}
             </FiltersContainer>
           </div>
         ) : null}
@@ -181,7 +175,7 @@ const DetailsPanelPopover = ({
 
   return (
     <Popover
-      color={`${theme.colorBgElevated}cc`}
+      color={`${theme.colors.grayscale.dark2}cc`}
       content={content}
       open={popoverVisible}
       onOpenChange={handleVisibility}

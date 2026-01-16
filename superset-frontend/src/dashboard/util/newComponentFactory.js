@@ -17,7 +17,7 @@
  * under the License.
  */
 import { nanoid } from 'nanoid';
-import { t } from '@apache-superset/core/ui';
+import { t } from '@superset-ui/core';
 
 import {
   CHART_TYPE,

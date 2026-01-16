@@ -17,7 +17,7 @@
  * under the License.
  */
 
-import { t } from '@apache-superset/core';
+import { t } from '../translation';
 
 export default function validateInteger(v: unknown) {
   if (

@@ -24,8 +24,6 @@ import {
   useState,
   MouseEvent,
   KeyboardEvent as ReactKeyboardEvent,
-  useEffect,
-  useRef,
 } from 'react';
 
 import {
@@ -44,27 +42,17 @@ import {
   DataRecordValue,
   DTTM_ALIAS,
   ensureIsArray,
+  GenericDataType,
   getSelectedText,
   getTimeFormatterForGranularity,
   BinaryQueryObjectFilterClause,
-  extractTextFromHTML,
-} from '@superset-ui/core';
-import {
   styled,
   css,
-  useTheme,
-  SupersetTheme,
   t,
   tn,
-} from '@apache-superset/core/ui';
-import { GenericDataType } from '@apache-superset/core/api/core';
-import {
-  Input,
-  Space,
-  RawAntdSelect as Select,
-  Dropdown,
-  Tooltip,
-} from '@superset-ui/core/components';
+  useTheme,
+} from '@superset-ui/core';
+import { Dropdown, Menu, Tooltip } from '@superset-ui/chart-controls';
 import {
   CheckOutlined,
   InfoCircleOutlined,
@@ -73,13 +61,10 @@ import {
   PlusCircleOutlined,
   TableOutlined,
 } from '@ant-design/icons';
-import { isEmpty, debounce, isEqual } from 'lodash';
-import { ColorFormatters } from '@superset-ui/chart-controls';
+import { isEmpty } from 'lodash';
 import {
   ColorSchemeEnum,
   DataColumnMeta,
-  SearchOption,
-  SortByItem,
   TableChartTransformedProps,
 } from './types';
 import DataTable, {
@@ -88,12 +73,12 @@ import DataTable, {
   SelectPageSizeRendererProps,
   SizeOption,
 } from './DataTable';
+
 import Styles from './Styles';
 import { formatColumnValue } from './utils/formatValue';
-import { PAGE_SIZE_OPTIONS, SERVER_PAGE_SIZE_OPTIONS } from './consts';
-import { updateTableOwnState } from './DataTable/utils/externalAPIs';
+import { PAGE_SIZE_OPTIONS } from './consts';
+import { updateExternalFormData } from './DataTable/utils/externalAPIs';
 import getScrollBarSize from './DataTable/utils/getScrollBarSize';
-import DateWithFormatter from './utils/DateWithFormatter';
 
 type ValueRange = [number, number];
 
@@ -146,31 +131,6 @@ function cellWidth({
 }
 
 /**
- * Sanitize a column identifier for use in HTML id attributes and CSS selectors.
- * Replaces characters that are invalid in CSS selectors with safe alternatives.
- *
- * Note: The returned value should be prefixed with a string (e.g., "header-")
- * to ensure it forms a valid HTML ID (IDs cannot start with a digit).
- *
- * Exported for testing.
- */
-export function sanitizeHeaderId(columnId: string): string {
-  return (
-    columnId
-      // Semantic replacements first: preserve meaning in IDs for readability
-      // (e.g., '%pct_nice' → 'percentpct_nice' instead of '_pct_nice')
-      .replace(/%/g, 'percent')
-      .replace(/#/g, 'hash')
-      .replace(/△/g, 'delta')
-      // Generic sanitization for remaining special characters
-      .replace(/\s+/g, '_')
-      .replace(/[^a-zA-Z0-9_-]/g, '_')
-      .replace(/_+/g, '_') // Collapse consecutive underscores
-      .replace(/^_+|_+$/g, '') // Trim leading/trailing underscores
-  );
-}
-
-/**
  * Cell left margin (offset) calculation for horizontal bar chart elements
  * when alignPositiveNegative is not set
  */
@@ -199,21 +159,12 @@ function cellOffset({
 function cellBackground({
   value,
   colorPositiveNegative = false,
-  theme,
 }: {
   value: number;
   colorPositiveNegative: boolean;
-  theme: SupersetTheme;
 }) {
-  if (!colorPositiveNegative) {
-    return `${theme.colorFill}`;
-  }
-
-  if (value < 0) {
-    return `${theme.colorError}50`;
-  }
-
-  return `${theme.colorSuccess}50`;
+  const r = colorPositiveNegative && value < 0 ? 150 : 0;
+  return `rgba(${r},0,0,0.2)`;
 }
 
 function SortIcon<D extends object>({ column }: { column: ColumnInstance<D> }) {
@@ -225,40 +176,18 @@ function SortIcon<D extends object>({ column }: { column: ColumnInstance<D> }) {
   return sortIcon;
 }
 
-/**
- * Label that is visually hidden but accessible
- */
-const VisuallyHidden = styled.label`
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-`;
-
-function SearchInput({
-  count,
-  value,
-  onChange,
-  onBlur,
-  inputRef,
-}: SearchInputProps) {
+function SearchInput({ count, value, onChange }: SearchInputProps) {
   return (
-    <Space direction="horizontal" size={4} className="dt-global-filter">
-      {t('Search')}
-      <Input
+    <span className="dt-global-filter">
+      {t('Search')}{' '}
+      <input
         aria-label={t('Search %s records', count)}
-        placeholder={tn('%s record', '%s records...', count, count)}
+        className="form-control input-sm"
+        placeholder={tn('search.num_records', count)}
         value={value}
         onChange={onChange}
-        onBlur={onBlur}
-        ref={inputRef}
       />
-    </Space>
+    </span>
   );
 }
 
@@ -267,22 +196,23 @@ function SelectPageSize({
   current,
   onChange,
 }: SelectPageSizeRendererProps) {
-  const { Option } = Select;
-
   return (
-    <span className="dt-select-page-size">
-      <VisuallyHidden htmlFor="pageSizeSelect">
+    <span
+      className="dt-select-page-size form-inline"
+      role="group"
+      aria-label={t('Select page size')}
+    >
+      <label htmlFor="pageSizeSelect" className="sr-only">
         {t('Select page size')}
-      </VisuallyHidden>
+      </label>
       {t('Show')}{' '}
-      <Select<number>
+      <select
         id="pageSizeSelect"
+        className="form-control input-sm"
         value={current}
-        onChange={value => onChange(value)}
-        size="small"
-        css={(theme: SupersetTheme) => css`
-          width: ${theme.sizeUnit * 18}px;
-        `}
+        onChange={e => {
+          onChange(Number((e.target as HTMLSelectElement).value));
+        }}
         aria-label={t('Show entries per page')}
       >
         {options.map(option => {
@@ -290,12 +220,12 @@ function SelectPageSize({
             ? option
             : [option, option];
           return (
-            <Option key={size} value={Number(size)}>
+            <option key={size} value={size}>
               {text}
-            </Option>
+            </option>
           );
         })}
-      </Select>{' '}
+      </select>{' '}
       {t('entries per page')}
     </span>
   );
@@ -337,21 +267,13 @@ export default function TableChart<D extends DataRecord = DataRecord>(
     isUsingTimeComparison,
     basicColorFormatters,
     basicColorColumnFormatters,
-    hasServerPageLengthChanged,
-    serverPageLength,
-    slice_id,
   } = props;
-
-  const comparisonColumns = useMemo(
-    () => [
-      { key: 'all', label: t('Display all') },
-      { key: '#', label: '#' },
-      { key: '△', label: '△' },
-      { key: '%', label: '%' },
-    ],
-    [],
-  );
-
+  const comparisonColumns = [
+    { key: 'all', label: t('Display all') },
+    { key: '#', label: '#' },
+    { key: '△', label: '△' },
+    { key: '%', label: '%' },
+  ];
   const timestampFormatter = useCallback(
     value => getTimeFormatterForGranularity(timeGrain)(value),
     [timeGrain],
@@ -367,30 +289,20 @@ export default function TableChart<D extends DataRecord = DataRecord>(
     comparisonColumns[0].key,
   ]);
   const [hideComparisonKeys, setHideComparisonKeys] = useState<string[]>([]);
-  // recalculated totals to display when the search filter is applied (client-side pagination)
-  const [displayedTotals, setDisplayedTotals] = useState<D | undefined>(totals);
   const theme = useTheme();
-
-  useEffect(() => {
-    setDisplayedTotals(totals);
-  }, [totals]);
 
   // only take relevant page size options
   const pageSizeOptions = useMemo(() => {
     const getServerPagination = (n: number) => n <= rowCount;
-    return (
-      serverPagination ? SERVER_PAGE_SIZE_OPTIONS : PAGE_SIZE_OPTIONS
-    ).filter(([n]) =>
+    return PAGE_SIZE_OPTIONS.filter(([n]) =>
       serverPagination ? getServerPagination(n) : n <= 2 * data.length,
     ) as SizeOption[];
   }, [data.length, rowCount, serverPagination]);
 
   const getValueRange = useCallback(
     function getValueRange(key: string, alignPositiveNegative: boolean) {
-      const nums = data
-        ?.map(row => row?.[key])
-        .filter(value => typeof value === 'number') as number[];
-      if (nums.length > 0) {
+      if (typeof data?.[0]?.[key] === 'number') {
+        const nums = data.map(row => row[key]) as number[];
         return (
           alignPositiveNegative
             ? [0, d3Max(nums.map(Math.abs))]
@@ -409,74 +321,71 @@ export default function TableChart<D extends DataRecord = DataRecord>(
     [filters],
   );
 
-  const getCrossFilterDataMask = useCallback(
-    (key: string, value: DataRecordValue) => {
-      let updatedFilters = { ...filters };
-      if (filters && isActiveFilterValue(key, value)) {
-        updatedFilters = {};
-      } else {
-        updatedFilters = {
-          [key]: [value],
-        };
-      }
-      if (
-        Array.isArray(updatedFilters[key]) &&
-        updatedFilters[key].length === 0
-      ) {
-        delete updatedFilters[key];
-      }
+  const getCrossFilterDataMask = (key: string, value: DataRecordValue) => {
+    let updatedFilters = { ...(filters || {}) };
+    if (filters && isActiveFilterValue(key, value)) {
+      updatedFilters = {};
+    } else {
+      updatedFilters = {
+        [key]: [value],
+      };
+    }
+    if (
+      Array.isArray(updatedFilters[key]) &&
+      updatedFilters[key].length === 0
+    ) {
+      delete updatedFilters[key];
+    }
 
-      const groupBy = Object.keys(updatedFilters);
-      const groupByValues = Object.values(updatedFilters);
-      const labelElements: string[] = [];
-      groupBy.forEach(col => {
-        const isTimestamp = col === DTTM_ALIAS;
-        const filterValues = ensureIsArray(updatedFilters?.[col]);
-        if (filterValues.length) {
-          const valueLabels = filterValues.map(value =>
-            isTimestamp ? timestampFormatter(value) : value,
-          );
-          labelElements.push(`${valueLabels.join(', ')}`);
-        }
-      });
+    const groupBy = Object.keys(updatedFilters);
+    const groupByValues = Object.values(updatedFilters);
+    const labelElements: string[] = [];
+    groupBy.forEach(col => {
+      const isTimestamp = col === DTTM_ALIAS;
+      const filterValues = ensureIsArray(updatedFilters?.[col]);
+      if (filterValues.length) {
+        const valueLabels = filterValues.map(value =>
+          isTimestamp ? timestampFormatter(value) : value,
+        );
+        labelElements.push(`${valueLabels.join(', ')}`);
+      }
+    });
 
-      return {
-        dataMask: {
-          extraFormData: {
-            filters:
-              groupBy.length === 0
-                ? []
-                : groupBy.map(col => {
-                    const val = ensureIsArray(updatedFilters?.[col]);
-                    if (!val.length)
-                      return {
-                        col,
-                        op: 'IS NULL' as const,
-                      };
+    return {
+      dataMask: {
+        extraFormData: {
+          filters:
+            groupBy.length === 0
+              ? []
+              : groupBy.map(col => {
+                  const val = ensureIsArray(updatedFilters?.[col]);
+                  if (!val.length)
                     return {
                       col,
-                      op: 'IN' as const,
-                      val: val.map(el =>
-                        el instanceof Date ? el.getTime() : el!,
-                      ),
-                      grain: col === DTTM_ALIAS ? timeGrain : undefined,
+                      op: 'IS NULL' as const,
                     };
-                  }),
-          },
-          filterState: {
-            label: labelElements.join(', '),
-            value: groupByValues.length ? groupByValues : null,
-            filters:
-              updatedFilters && Object.keys(updatedFilters).length
-                ? updatedFilters
-                : null,
-          },
+                  return {
+                    col,
+                    op: 'IN' as const,
+                    val: val.map(el =>
+                      el instanceof Date ? el.getTime() : el!,
+                    ),
+                    grain: col === DTTM_ALIAS ? timeGrain : undefined,
+                  };
+                }),
         },
-        isCurrentValueSelected: isActiveFilterValue(key, value),
-      };
-    },
-    [filters, isActiveFilterValue, timestampFormatter, timeGrain],
-  );
+        filterState: {
+          label: labelElements.join(', '),
+          value: groupByValues.length ? groupByValues : null,
+          filters:
+            updatedFilters && Object.keys(updatedFilters).length
+              ? updatedFilters
+              : null,
+        },
+      },
+      isCurrentValueSelected: isActiveFilterValue(key, value),
+    };
+  };
 
   const toggleFilter = useCallback(
     function toggleFilter(key: string, val: DataRecordValue) {
@@ -488,21 +397,17 @@ export default function TableChart<D extends DataRecord = DataRecord>(
     [emitCrossFilters, getCrossFilterDataMask, setDataMask],
   );
 
-  const getSharedStyle = useCallback(
-    (column: DataColumnMeta): CSSProperties => {
-      const { isNumeric, config = {} } = column;
-      const textAlign =
-        config.horizontalAlign ||
-        (isNumeric && !isUsingTimeComparison ? 'right' : 'left');
-      return {
-        textAlign,
-      };
-    },
-    [isUsingTimeComparison],
-  );
+  const getSharedStyle = (column: DataColumnMeta): CSSProperties => {
+    const { isNumeric, config = {} } = column;
+    const textAlign =
+      config.horizontalAlign ||
+      (isNumeric && !isUsingTimeComparison ? 'right' : 'left');
+    return {
+      textAlign,
+    };
+  };
 
-  const comparisonLabels = useMemo(() => [t('Main'), '#', '△', '%'], []);
-
+  const comparisonLabels = [t('Main'), '#', '△', '%'];
   const filteredColumnsMeta = useMemo(() => {
     if (!isUsingTimeComparison) {
       return columnsMeta;
@@ -534,88 +439,79 @@ export default function TableChart<D extends DataRecord = DataRecord>(
     selectedComparisonColumns,
   ]);
 
-  const handleContextMenu = useMemo(() => {
-    if (onContextMenu && !isRawRecords) {
-      return (
-        value: D,
-        cellPoint: {
-          key: string;
-          value: DataRecordValue;
-          isMetric?: boolean;
-        },
-        clientX: number,
-        clientY: number,
-      ) => {
-        const drillToDetailFilters: BinaryQueryObjectFilterClause[] = [];
-        filteredColumnsMeta.forEach(col => {
-          if (!col.isMetric) {
-            let dataRecordValue = value[col.key];
-            dataRecordValue = extractTextFromHTML(dataRecordValue);
-
-            drillToDetailFilters.push({
-              col: col.key,
-              op: '==',
-              val: dataRecordValue as string | number | boolean,
-              formattedVal: formatColumnValue(col, dataRecordValue)[1],
-            });
-          }
-        });
-        onContextMenu(clientX, clientY, {
-          drillToDetail: drillToDetailFilters,
-          crossFilter: cellPoint.isMetric
-            ? undefined
-            : getCrossFilterDataMask(cellPoint.key, cellPoint.value),
-          drillBy: cellPoint.isMetric
-            ? undefined
-            : {
-                filters: [
-                  {
-                    col: cellPoint.key,
-                    op: '==',
-                    val: extractTextFromHTML(cellPoint.value),
-                  },
-                ],
-                groupbyFieldName: 'groupby',
-              },
-        });
-      };
-    }
-    return undefined;
-  }, [
-    onContextMenu,
-    isRawRecords,
-    filteredColumnsMeta,
-    getCrossFilterDataMask,
-  ]);
-
-  const getHeaderColumns = useCallback(
-    (columnsMeta: DataColumnMeta[], enableTimeComparison?: boolean) => {
-      const resultMap: Record<string, number[]> = {};
-
-      if (!enableTimeComparison) {
-        return resultMap;
-      }
-
-      columnsMeta.forEach((element, index) => {
-        // Check if element's label is one of the comparison labels
-        if (comparisonLabels.includes(element.label)) {
-          // Extract the key portion after the space, assuming the format is always "label key"
-          const keyPortion = element.key.substring(element.label.length);
-
-          // If the key portion is not in the map, initialize it with the current index
-          if (!resultMap[keyPortion]) {
-            resultMap[keyPortion] = [index];
-          } else {
-            // Add the index to the existing array
-            resultMap[keyPortion].push(index);
-          }
+  const handleContextMenu =
+    onContextMenu && !isRawRecords
+      ? (
+          value: D,
+          cellPoint: {
+            key: string;
+            value: DataRecordValue;
+            isMetric?: boolean;
+          },
+          clientX: number,
+          clientY: number,
+        ) => {
+          const drillToDetailFilters: BinaryQueryObjectFilterClause[] = [];
+          filteredColumnsMeta.forEach(col => {
+            if (!col.isMetric) {
+              const dataRecordValue = value[col.key];
+              drillToDetailFilters.push({
+                col: col.key,
+                op: '==',
+                val: dataRecordValue as string | number | boolean,
+                formattedVal: formatColumnValue(col, dataRecordValue)[1],
+              });
+            }
+          });
+          onContextMenu(clientX, clientY, {
+            drillToDetail: drillToDetailFilters,
+            crossFilter: cellPoint.isMetric
+              ? undefined
+              : getCrossFilterDataMask(cellPoint.key, cellPoint.value),
+            drillBy: cellPoint.isMetric
+              ? undefined
+              : {
+                  filters: [
+                    {
+                      col: cellPoint.key,
+                      op: '==',
+                      val: cellPoint.value as string | number | boolean,
+                    },
+                  ],
+                  groupbyFieldName: 'groupby',
+                },
+          });
         }
-      });
+      : undefined;
 
+  const getHeaderColumns = (
+    columnsMeta: DataColumnMeta[],
+    enableTimeComparison?: boolean,
+  ) => {
+    const resultMap: Record<string, number[]> = {};
+
+    if (!enableTimeComparison) {
       return resultMap;
-    },
-    [comparisonLabels],
-  );
+    }
+
+    columnsMeta.forEach((element, index) => {
+      // Check if element's label is one of the comparison labels
+      if (comparisonLabels.includes(element.label)) {
+        // Extract the key portion after the space, assuming the format is always "label key"
+        const keyPortion = element.key.substring(element.label.length);
+
+        // If the key portion is not in the map, initialize it with the current index
+        if (!resultMap[keyPortion]) {
+          resultMap[keyPortion] = [index];
+        } else {
+          // Add the index to the existing array
+          resultMap[keyPortion].push(index);
+        }
+      }
+    });
+
+    return resultMap;
+  };
 
   const renderTimeComparisonDropdown = (): JSX.Element => {
     const allKey = comparisonColumns[0].key;
@@ -645,62 +541,52 @@ export default function TableChart<D extends DataRecord = DataRecord>(
     return (
       <Dropdown
         placement="bottomRight"
-        open={showComparisonDropdown}
-        onOpenChange={(flag: boolean) => {
+        visible={showComparisonDropdown}
+        onVisibleChange={(flag: boolean) => {
           setShowComparisonDropdown(flag);
         }}
-        menu={{
-          multiple: true,
-          onClick: handleOnClick,
-          onBlur: handleOnBlur,
-          selectedKeys: selectedComparisonColumns,
-          items: [
-            {
-              key: 'all',
-              label: (
-                <div
+        overlay={
+          <Menu
+            multiple
+            onClick={handleOnClick}
+            onBlur={handleOnBlur}
+            selectedKeys={selectedComparisonColumns}
+          >
+            <div
+              css={css`
+                max-width: 242px;
+                padding: 0 ${theme.gridUnit * 2}px;
+                color: ${theme.colors.grayscale.base};
+                font-size: ${theme.typography.sizes.s}px;
+              `}
+            >
+              {t(
+                'Select columns that will be displayed in the table. You can multiselect columns.',
+              )}
+            </div>
+            {comparisonColumns.map(column => (
+              <Menu.Item key={column.key}>
+                <span
                   css={css`
-                    max-width: 242px;
-                    padding: 0 ${theme.sizeUnit * 2}px;
-                    color: ${theme.colorText};
-                    font-size: ${theme.fontSizeSM}px;
+                    color: ${theme.colors.grayscale.dark2};
                   `}
                 >
-                  {t(
-                    'Select columns that will be displayed in the table. You can multiselect columns.',
+                  {column.label}
+                </span>
+                <span
+                  css={css`
+                    float: right;
+                    font-size: ${theme.typography.sizes.s}px;
+                  `}
+                >
+                  {selectedComparisonColumns.includes(column.key) && (
+                    <CheckOutlined />
                   )}
-                </div>
-              ),
-              type: 'group',
-              children: comparisonColumns.map(
-                (column: { key: string; label: string }) => ({
-                  key: column.key,
-                  label: (
-                    <>
-                      <span
-                        css={css`
-                          color: ${theme.colorText};
-                        `}
-                      >
-                        {column.label}
-                      </span>
-                      <span
-                        css={css`
-                          float: right;
-                          font-size: ${theme.fontSizeSM}px;
-                        `}
-                      >
-                        {selectedComparisonColumns.includes(column.key) && (
-                          <CheckOutlined />
-                        )}
-                      </span>
-                    </>
-                  ),
-                }),
-              ),
-            },
-          ],
-        }}
+                </span>
+              </Menu.Item>
+            ))}
+          </Menu>
+        }
         trigger={['click']}
       >
         <span>
@@ -709,11 +595,6 @@ export default function TableChart<D extends DataRecord = DataRecord>(
       </Dropdown>
     );
   };
-
-  const groupHeaderColumns = useMemo(
-    () => getHeaderColumns(filteredColumnsMeta, isUsingTimeComparison),
-    [filteredColumnsMeta, getHeaderColumns, isUsingTimeComparison],
-  );
 
   const renderGroupingHeaders = (): JSX.Element => {
     // TODO: Make use of ColumnGroup to render the aditional headers
@@ -724,12 +605,6 @@ export default function TableChart<D extends DataRecord = DataRecord>(
       // Calculate the number of placeholder columns needed before the current header
       const startPosition = value[0];
       const colSpan = value.length;
-      // Retrieve the originalLabel from the first column in this group
-      const firstColumnInGroup = filteredColumnsMeta[startPosition];
-      const originalLabel = firstColumnInGroup
-        ? columnsMeta.find(col => col.key === firstColumnInGroup.key)
-            ?.originalLabel || key
-        : key;
 
       // Add placeholder <th> for columns before this header
       for (let i = currentColumnIndex; i < startPosition; i += 1) {
@@ -745,12 +620,12 @@ export default function TableChart<D extends DataRecord = DataRecord>(
       // Add the current header <th>
       headers.push(
         <th key={`header-${key}`} colSpan={colSpan} style={{ borderBottom: 0 }}>
-          {originalLabel}
+          {key}
           <span
             css={css`
               float: right;
               & svg {
-                color: ${theme.colorIcon} !important;
+                color: ${theme.colors.grayscale.base} !important;
               }
             `}
           >
@@ -781,7 +656,7 @@ export default function TableChart<D extends DataRecord = DataRecord>(
       <tr
         css={css`
           th {
-            border-right: 1px solid ${theme.colorSplit};
+            border-right: 2px solid ${theme.colors.grayscale.light2};
           }
           th:first-child {
             border-left: none;
@@ -796,41 +671,22 @@ export default function TableChart<D extends DataRecord = DataRecord>(
     );
   };
 
+  const groupHeaderColumns = useMemo(
+    () => getHeaderColumns(filteredColumnsMeta, isUsingTimeComparison),
+    [filteredColumnsMeta, isUsingTimeComparison],
+  );
+
   const getColumnConfigs = useCallback(
-    (
-      column: DataColumnMeta,
-      i: number,
-    ): ColumnWithLooseAccessor<D> & {
-      columnKey: string;
-    } => {
+    (column: DataColumnMeta, i: number): ColumnWithLooseAccessor<D> => {
       const {
         key,
-        label: originalLabel,
+        label,
+        isNumeric,
         dataType,
         isMetric,
         isPercentMetric,
         config = {},
       } = column;
-      const label = config.customColumnName || originalLabel;
-      let displayLabel = label;
-
-      const isComparisonColumn = ['#', '△', '%', t('Main')].includes(
-        column.label,
-      );
-
-      if (isComparisonColumn) {
-        if (column.label === t('Main')) {
-          displayLabel = config.customColumnName || column.originalLabel || '';
-        } else if (config.customColumnName) {
-          displayLabel =
-            config.displayTypeIcon !== false
-              ? `${column.label} ${config.customColumnName}`
-              : config.customColumnName;
-        } else if (config.displayTypeIcon === false) {
-          displayLabel = '';
-        }
-      }
-
       const columnWidth = Number.isNaN(Number(config.columnWidth))
         ? config.columnWidth
         : Number(config.columnWidth);
@@ -850,6 +706,7 @@ export default function TableChart<D extends DataRecord = DataRecord>(
       const { truncateLongCells } = config;
 
       const hasColumnColorFormatters =
+        isNumeric &&
         Array.isArray(columnColorFormatters) &&
         columnColorFormatters.length > 0;
 
@@ -857,6 +714,7 @@ export default function TableChart<D extends DataRecord = DataRecord>(
         isUsingTimeComparison &&
         Array.isArray(basicColorFormatters) &&
         basicColorFormatters.length > 0;
+
       const valueRange =
         !hasBasicColorFormatters &&
         !hasColumnColorFormatters &&
@@ -881,22 +739,17 @@ export default function TableChart<D extends DataRecord = DataRecord>(
         }
       }
 
-      // Cache sanitized header ID to avoid recomputing it multiple times
-      const headerId = sanitizeHeaderId(column.originalLabel ?? column.key);
-
       return {
         id: String(i), // to allow duplicate column keys
         // must use custom accessor to allow `.` in column names
         // typing is incorrect in current version of `@types/react-table`
         // so we ask TS not to check.
-        columnKey: key,
         accessor: ((datum: D) => datum[key]) as never,
         Cell: ({ value, row }: { value: DataRecordValue; row: Row<D> }) => {
           const [isHtml, text] = formatColumnValue(column, value);
           const html = isHtml && allowRenderHtml ? { __html: text } : undefined;
 
           let backgroundColor;
-          let color;
           let arrow = '';
           const originKey = column.key.substring(column.label.length).trim();
           if (!hasColumnColorFormatters && hasBasicColorFormatters) {
@@ -909,29 +762,17 @@ export default function TableChart<D extends DataRecord = DataRecord>(
           }
 
           if (hasColumnColorFormatters) {
-            const applyFormatter = (
-              formatter: ColorFormatters[number],
-              valueToFormat: any,
-            ) => {
-              const formatterResult =
-                formatter.getColorFromValue(valueToFormat);
-              if (!formatterResult) return;
-
-              if (formatter.toTextColor) {
-                color = formatterResult.slice(0, -2);
-              } else {
-                backgroundColor = formatterResult;
-              }
-            };
-            columnColorFormatters
+            columnColorFormatters!
               .filter(formatter => formatter.column === column.key)
-              .forEach(formatter => applyFormatter(formatter, value));
-
-            columnColorFormatters
-              .filter(formatter => formatter.toAllRow)
-              .forEach(formatter =>
-                applyFormatter(formatter, row.original[formatter.column]),
-              );
+              .forEach(formatter => {
+                const formatterResult =
+                  value || value === 0
+                    ? formatter.getColorFromValue(value as number)
+                    : false;
+                if (formatterResult) {
+                  backgroundColor = formatterResult;
+                }
+              });
           }
 
           if (
@@ -946,15 +787,12 @@ export default function TableChart<D extends DataRecord = DataRecord>(
                 ? basicColorColumnFormatters[row.index][column.key]?.mainArrow
                 : '';
           }
+
           const StyledCell = styled.td`
-            color: ${color ? `${color}FF` : theme.colorText};
             text-align: ${sharedStyle.textAlign};
             white-space: ${value instanceof Date ? 'nowrap' : undefined};
             position: relative;
             background: ${backgroundColor || undefined};
-            padding-left: ${column.isChildColumn
-              ? `${theme.sizeUnit * 5}px`
-              : `${theme.sizeUnit}px`};
           `;
 
           const cellBarStyles = css`
@@ -963,7 +801,6 @@ export default function TableChart<D extends DataRecord = DataRecord>(
             display: block;
             top: 0;
             ${valueRange &&
-            typeof value === 'number' &&
             `
                 width: ${`${cellWidth({
                   value: value as number,
@@ -978,7 +815,6 @@ export default function TableChart<D extends DataRecord = DataRecord>(
                 background-color: ${cellBackground({
                   value: value as number,
                   colorPositiveNegative,
-                  theme,
                 })};
               `}
           `;
@@ -987,9 +823,9 @@ export default function TableChart<D extends DataRecord = DataRecord>(
             color: ${basicColorFormatters &&
             basicColorFormatters[row.index][originKey]?.arrowColor ===
               ColorSchemeEnum.Green
-              ? theme.colorSuccess
-              : theme.colorError};
-            margin-right: ${theme.sizeUnit}px;
+              ? theme.colors.success.base
+              : theme.colors.error.base};
+            margin-right: ${theme.gridUnit}px;
           `;
 
           if (
@@ -999,14 +835,14 @@ export default function TableChart<D extends DataRecord = DataRecord>(
             arrowStyles = css`
               color: ${basicColorColumnFormatters[row.index][column.key]
                 ?.arrowColor === ColorSchemeEnum.Green
-                ? theme.colorSuccess
-                : theme.colorError};
-              margin-right: ${theme.sizeUnit}px;
+                ? theme.colors.success.base
+                : theme.colors.error.base};
+              margin-right: ${theme.gridUnit}px;
             `;
           }
 
           const cellProps = {
-            'aria-labelledby': `header-${headerId}`,
+            'aria-labelledby': `header-${column.key}`,
             role: 'cell',
             // show raw number in title in case of numeric values
             title: typeof value === 'number' ? String(value) : undefined,
@@ -1033,10 +869,7 @@ export default function TableChart<D extends DataRecord = DataRecord>(
             },
             className: [
               className,
-              value == null ||
-              (value instanceof DateWithFormatter && value.input == null)
-                ? 'dt-is-null'
-                : '',
+              value == null ? 'dt-is-null' : '',
               isActiveFilterValue(key, value) ? ' dt-is-active-filter' : '',
             ].join(' '),
             tabIndex: 0,
@@ -1093,7 +926,7 @@ export default function TableChart<D extends DataRecord = DataRecord>(
         },
         Header: ({ column: col, onClick, style, onDragStart, onDrop }) => (
           <th
-            id={`header-${headerId}`}
+            id={`header-${column.key}`}
             title={t('Shift + Click to sort by multiple columns')}
             className={[className, col.isSorted ? 'is-sorted' : ''].join(' ')}
             style={{
@@ -1135,22 +968,21 @@ export default function TableChart<D extends DataRecord = DataRecord>(
                 alignItems: 'flex-end',
               }}
             >
-              <span data-column-name={col.id}>{displayLabel}</span>
+              <span data-column-name={col.id}>{label}</span>
               <SortIcon column={col} />
             </div>
           </th>
         ),
-
-        Footer: displayedTotals ? (
+        Footer: totals ? (
           i === 0 ? (
-            <th key={`footer-summary-${i}`}>
+            <th>
               <div
                 css={css`
                   display: flex;
                   align-items: center;
                   & svg {
-                    margin-left: ${theme.sizeUnit}px;
-                    color: ${theme.colorBorder} !important;
+                    margin-left: ${theme.gridUnit}px;
+                    color: ${theme.colors.grayscale.dark1} !important;
                   }
                 `}
               >
@@ -1165,10 +997,8 @@ export default function TableChart<D extends DataRecord = DataRecord>(
               </div>
             </th>
           ) : (
-            <td key={`footer-total-${i}`} style={sharedStyle}>
-              <strong>
-                {formatColumnValue(column, displayedTotals[key])[1]}
-              </strong>
+            <td style={sharedStyle}>
+              <strong>{formatColumnValue(column, totals[key])[1]}</strong>
             </td>
           )
         ) : undefined,
@@ -1177,118 +1007,32 @@ export default function TableChart<D extends DataRecord = DataRecord>(
       };
     },
     [
-      getSharedStyle,
       defaultAlignPN,
       defaultColorPN,
-      columnColorFormatters,
-      isUsingTimeComparison,
-      basicColorFormatters,
-      showCellBars,
-      isRawRecords,
-      getValueRange,
       emitCrossFilters,
-      comparisonLabels,
-      displayedTotals,
-      theme,
-      sortDesc,
-      groupHeaderColumns,
-      allowRenderHtml,
-      basicColorColumnFormatters,
+      getValueRange,
       isActiveFilterValue,
+      isRawRecords,
+      showCellBars,
+      sortDesc,
       toggleFilter,
-      handleContextMenu,
-      allowRearrangeColumns,
+      totals,
+      columnColorFormatters,
+      columnOrderToggle,
     ],
   );
 
-  const visibleColumnsMeta = useMemo(
-    () => filteredColumnsMeta.filter(col => col.config?.visible !== false),
-    [filteredColumnsMeta],
-  );
-
   const columns = useMemo(
-    () => visibleColumnsMeta.map(getColumnConfigs),
-    [visibleColumnsMeta, getColumnConfigs],
+    () => filteredColumnsMeta.map(getColumnConfigs),
+    [filteredColumnsMeta, getColumnConfigs],
   );
-
-  const [searchOptions, setSearchOptions] = useState<SearchOption[]>([]);
-
-  const handleFilteredDataChange = useCallback(
-    (rows: Row<D>[], searchText?: string) => {
-      if (!totals || serverPagination) {
-        return;
-      }
-
-      if (!searchText?.trim()) {
-        setDisplayedTotals(totals);
-        return;
-      }
-
-      const updatedTotals: Record<string, DataRecordValue> = { ...totals };
-
-      filteredColumnsMeta.forEach(column => {
-        if (column.isMetric || column.isPercentMetric) {
-          const aggregatedValue = rows.reduce<number>((acc, row) => {
-            const rawValue = row.original?.[column.key];
-            const numValue = Number(String(rawValue ?? '').replace(/,/g, ''));
-            return Number.isFinite(numValue) ? acc + numValue : acc;
-          }, 0);
-
-          updatedTotals[column.key] = aggregatedValue;
-        }
-      });
-
-      setDisplayedTotals(updatedTotals as D);
-    },
-    [filteredColumnsMeta, serverPagination, totals],
-  );
-
-  useEffect(() => {
-    const options = (
-      columns as unknown as ColumnWithLooseAccessor &
-        {
-          columnKey: string;
-          sortType?: string;
-        }[]
-    )
-      .filter(col => col?.sortType === 'alphanumeric')
-      .map(column => ({
-        value: column.columnKey,
-        label: column.columnKey,
-      }));
-
-    if (!isEqual(options, searchOptions)) {
-      setSearchOptions(options || []);
-    }
-  }, [columns, searchOptions]);
 
   const handleServerPaginationChange = useCallback(
     (pageNumber: number, pageSize: number) => {
-      const modifiedOwnState = {
-        ...serverPaginationData,
-        currentPage: pageNumber,
-        pageSize,
-      };
-      updateTableOwnState(setDataMask, modifiedOwnState);
+      updateExternalFormData(setDataMask, pageNumber, pageSize);
     },
-    [serverPaginationData, setDataMask],
+    [setDataMask],
   );
-
-  useEffect(() => {
-    if (hasServerPageLengthChanged) {
-      const modifiedOwnState = {
-        ...serverPaginationData,
-        currentPage: 0,
-        pageSize: serverPageLength,
-      };
-      updateTableOwnState(setDataMask, modifiedOwnState);
-    }
-  }, [
-    hasServerPageLengthChanged,
-    serverPageLength,
-    serverPaginationData,
-    setDataMask,
-  ]);
 
   const handleSizeChange = useCallback(
     ({ width, height }: { width: number; height: number }) => {
@@ -1325,86 +1069,6 @@ export default function TableChart<D extends DataRecord = DataRecord>(
 
   const { width: widthFromState, height: heightFromState } = tableSize;
 
-  const handleSortByChange = useCallback(
-    (sortBy: SortByItem[]) => {
-      if (!serverPagination) return;
-      const modifiedOwnState = {
-        ...serverPaginationData,
-        sortBy,
-      };
-      updateTableOwnState(setDataMask, modifiedOwnState);
-    },
-    [serverPagination, serverPaginationData, setDataMask],
-  );
-
-  const handleSearch = (searchText: string) => {
-    const modifiedOwnState = {
-      ...serverPaginationData,
-      searchColumn:
-        serverPaginationData?.searchColumn || searchOptions[0]?.value,
-      searchText,
-      currentPage: 0, // Reset to first page when searching
-    };
-    updateTableOwnState(setDataMask, modifiedOwnState);
-  };
-
-  const debouncedSearch = debounce(handleSearch, 800);
-
-  const handleChangeSearchCol = (searchCol: string) => {
-    if (!isEqual(searchCol, serverPaginationData?.searchColumn)) {
-      const modifiedOwnState = {
-        ...serverPaginationData,
-        searchColumn: searchCol,
-        searchText: '',
-      };
-      updateTableOwnState(setDataMask, modifiedOwnState);
-    }
-  };
-
-  // collect client-side filtered rows for export & push snapshot to ownState (guarded)
-  const [clientViewRows, setClientViewRows] = useState<DataRecord[]>([]);
-
-  const exportColumns = useMemo(
-    () =>
-      visibleColumnsMeta.map(col => ({
-        key: col.key,
-        label: col.config?.customColumnName || col.originalLabel || col.key,
-      })),
-    [visibleColumnsMeta],
-  );
-
-  // Use a ref to store previous clientViewRows and exportColumns for robust change detection
-  const prevClientViewRef = useRef<{
-    rows: DataRecord[];
-    columns: typeof exportColumns;
-  } | null>(null);
-  useEffect(() => {
-    if (serverPagination) return; // only for client-side mode
-    const prev = prevClientViewRef.current;
-    const rowsChanged = !prev || !isEqual(prev.rows, clientViewRows);
-    const columnsChanged = !prev || !isEqual(prev.columns, exportColumns);
-    if (rowsChanged || columnsChanged) {
-      prevClientViewRef.current = {
-        rows: clientViewRows,
-        columns: exportColumns,
-      };
-      updateTableOwnState(setDataMask, {
-        ...serverPaginationData,
-        clientView: {
-          rows: clientViewRows,
-          columns: exportColumns,
-          count: clientViewRows.length,
-        },
-      });
-    }
-  }, [
-    clientViewRows,
-    exportColumns,
-    serverPagination,
-    setDataMask,
-    serverPaginationData,
-  ]);
-
   return (
     <Styles>
       <DataTable<D>
@@ -1420,9 +1084,6 @@ export default function TableChart<D extends DataRecord = DataRecord>(
         serverPagination={serverPagination}
         onServerPaginationChange={handleServerPaginationChange}
         onColumnOrderChange={() => setColumnOrderToggle(!columnOrderToggle)}
-        initialSearchText={serverPaginationData?.searchText || ''}
-        sortByFromParent={serverPaginationData?.sortBy || []}
-        searchInputId={`${slice_id}-search`}
         // 9 page items in > 340px works well even for 100+ pages
         maxPageItemCount={width > 340 ? 9 : 7}
         noResults={getNoResultsMessage}
@@ -1436,13 +1097,6 @@ export default function TableChart<D extends DataRecord = DataRecord>(
         renderTimeComparisonDropdown={
           isUsingTimeComparison ? renderTimeComparisonDropdown : undefined
         }
-        handleSortByChange={handleSortByChange}
-        onSearchColChange={handleChangeSearchCol}
-        manualSearch={serverPagination}
-        onSearchChange={debouncedSearch}
-        searchOptions={searchOptions}
-        onFilteredDataChange={handleFilteredDataChange}
-        onFilteredRowsChange={setClientViewRows}
       />
     </Styles>
   );

@@ -17,9 +17,8 @@
  * under the License.
  */
 import { useSelector } from 'react-redux';
-import { isChartCustomization, useTruncation } from '@superset-ui/core';
-import { css, SupersetTheme, useTheme } from '@apache-superset/core/ui';
-import { Icons } from '@superset-ui/core/components/Icons';
+import { css, SupersetTheme, useTheme, useTruncation } from '@superset-ui/core';
+import Icons from 'src/components/Icons';
 import { useFilterConfigModal } from 'src/dashboard/components/nativeFilters/FilterBar/FilterConfigurationLink/useFilterConfigModal';
 import { RootState } from 'src/dashboard/types';
 import { Row, FilterName, InternalRow } from './Styles';
@@ -47,31 +46,19 @@ export const NameRow = ({
       initialFilterId: filter.id,
     });
 
-  const isCustomization = isChartCustomization(filter);
-
   return (
     <Row
       css={(theme: SupersetTheme) => css`
-        margin-bottom: ${theme.sizeUnit * 3}px;
+        margin-bottom: ${theme.gridUnit * 3}px;
         justify-content: space-between;
       `}
     >
       <InternalRow>
-        {isCustomization ? (
-          <Icons.GroupOutlined
-            iconSize="s"
-            css={theme => css`
-              margin-right: ${theme.sizeUnit}px;
-            `}
-          />
-        ) : (
-          <Icons.FilterOutlined
-            iconSize="s"
-            css={(theme: SupersetTheme) => css`
-              margin-right: ${theme.sizeUnit}px;
-            `}
-          />
-        )}
+        <Icons.FilterSmall
+          css={(theme: SupersetTheme) => css`
+            margin-right: ${theme.gridUnit}px;
+          `}
+        />
         <TooltipWithTruncation title={elementsTruncated ? filter.name : null}>
           <FilterName ref={filterNameRef}>{filter.name}</FilterName>
         </TooltipWithTruncation>
@@ -83,9 +70,9 @@ export const NameRow = ({
             hidePopover();
           }}
         >
-          <Icons.EditOutlined
+          <Icons.Edit
             iconSize="l"
-            iconColor={theme.colorIcon}
+            iconColor={theme.colors.grayscale.light1}
             css={() => css`
               cursor: pointer;
             `}

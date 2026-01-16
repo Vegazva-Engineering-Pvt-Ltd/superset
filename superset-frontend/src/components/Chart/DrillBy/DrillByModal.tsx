@@ -17,50 +17,50 @@
  * under the License.
  */
 
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { t } from '@apache-superset/core';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BinaryQueryObjectFilterClause,
   BaseFormData,
   Column,
   QueryData,
+  css,
   ensureIsArray,
   isDefined,
+  t,
+  useTheme,
   ContextMenuFilters,
   AdhocFilter,
 } from '@superset-ui/core';
-import { css, useTheme, Alert } from '@apache-superset/core/ui';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
-import {
-  Button,
-  Modal,
-  Loading,
-  Breadcrumb,
-  Flex,
-} from '@superset-ui/core/components';
+// import { Link } from 'react-router-dom';
+import Modal from 'src/components/Modal';
+import Loading from 'src/components/Loading';
+import Button from 'src/components/Button';
 import { RootState } from 'src/dashboard/types';
-import { DashboardPageIdContext } from 'src/dashboard/containers/DashboardPage';
-import { postFormData } from 'src/explore/exploreUtils/formData';
+// import { DashboardPageIdContext } from 'src/dashboard/containers/DashboardPage';
+// import { postFormData } from 'src/explore/exploreUtils/formData';
 import { simpleFilterToAdhoc } from 'src/utils/simpleFilterToAdhoc';
 import { useDatasetMetadataBar } from 'src/features/datasets/metadataBar/useDatasetMetadataBar';
 import { useToasts } from 'src/components/MessageToasts/withToasts';
+import Alert from 'src/components/Alert';
 import { logEvent } from 'src/logger/actions';
 import {
   LOG_ACTIONS_DRILL_BY_BREADCRUMB_CLICKED,
-  LOG_ACTIONS_DRILL_BY_EDIT_CHART,
+  // LOG_ACTIONS_DRILL_BY_EDIT_CHART,
   LOG_ACTIONS_DRILL_BY_MODAL_OPENED,
   LOG_ACTIONS_FURTHER_DRILL_BY,
 } from 'src/logger/LogUtils';
-import { findPermission } from 'src/utils/findPermission';
+// import { findPermission } from 'src/utils/findPermission';
 import { getQuerySettings } from 'src/explore/exploreUtils';
-import { isEmbedded } from 'src/dashboard/util/isEmbedded';
 import { Dataset, DrillByType } from '../types';
 import DrillByChart from './DrillByChart';
 import { ContextMenuItem } from '../ChartContextMenu/ChartContextMenu';
 import { useContextMenu } from '../ChartContextMenu/useContextMenu';
 import { getChartDataRequest, handleChartDataResponse } from '../chartAction';
 import { useDisplayModeToggle } from './useDisplayModeToggle';
+import {
+  DrillByBreadcrumb,
+  useDrillByBreadcrumbs,
+} from './useDrillByBreadcrumbs';
 import { useResultsTableView } from './useResultsTableView';
 
 const DEFAULT_ADHOC_FILTER_FIELD_NAME = 'adhoc_filters';
@@ -68,76 +68,68 @@ interface ModalFooterProps {
   closeModal?: () => void;
   formData: BaseFormData;
 }
-interface DrillByBreadcrumb {
-  groupby: Column | Column[];
-  filters?: BinaryQueryObjectFilterClause[];
-}
 
 const ModalFooter = ({ formData, closeModal }: ModalFooterProps) => {
-  const dispatch = useDispatch();
-  const { addDangerToast } = useToasts();
+  // const dispatch = useDispatch();
+  // const { addDangerToast } = useToasts();
   const theme = useTheme();
-  const [url, setUrl] = useState('');
-  const dashboardPageId = useContext(DashboardPageIdContext);
-  const onEditChartClick = useCallback(() => {
-    dispatch(
-      logEvent(LOG_ACTIONS_DRILL_BY_EDIT_CHART, {
-        slice_id: formData.slice_id,
-      }),
-    );
-  }, [dispatch, formData.slice_id]);
-  const canExplore = useSelector((state: RootState) =>
-    findPermission('can_explore', 'Superset', state.user?.roles),
-  );
+  // const [url, setUrl] = useState('');
+  // const dashboardPageId = useContext(DashboardPageIdContext);
+  // const onEditChartClick = useCallback(() => {
+  //   dispatch(
+  //     logEvent(LOG_ACTIONS_DRILL_BY_EDIT_CHART, {
+  //       slice_id: formData.slice_id,
+  //     }),
+  //   );
+  // }, [dispatch, formData.slice_id]);
+  // const canExplore = useSelector((state: RootState) =>
+  //   findPermission('can_explore', 'Superset', state.user?.roles),
+  // );
 
-  const [datasource_id, datasource_type] = formData.datasource.split('__');
-  useEffect(() => {
-    // short circuit if the user is embedded as explore is not available
-    if (isEmbedded()) return;
-    postFormData(Number(datasource_id), datasource_type, formData, 0)
-      .then(key => {
-        setUrl(
-          `/explore/?form_data_key=${key}&dashboard_page_id=${dashboardPageId}`,
-        );
-      })
-      .catch(() => {
-        addDangerToast(t('Failed to generate chart edit URL'));
-      });
-  }, [
-    addDangerToast,
-    dashboardPageId,
-    datasource_id,
-    datasource_type,
-    formData,
-  ]);
-  const isEditDisabled = !url || !canExplore;
+  // const [datasource_id, datasource_type] = formData.datasource.split('__');
+  // useEffect(() => {
+  //   postFormData(Number(datasource_id), datasource_type, formData, 0)
+  //     .then(key => {
+  //       setUrl(
+  //         `/explore/?form_data_key=${key}&dashboard_page_id=${dashboardPageId}`,
+  //       );
+  //     })
+  //     .catch(() => {
+  //       addDangerToast(t('Failed to generate chart edit URL'));
+  //     });
+  // }, [
+  //   addDangerToast,
+  //   dashboardPageId,
+  //   datasource_id,
+  //   datasource_type,
+  //   formData,
+  // ]);
+  // const isEditDisabled = !url || !canExplore;
 
   return (
     <>
-      {!isEmbedded() && (
-        <Button
-          buttonStyle="secondary"
-          buttonSize="small"
-          onClick={onEditChartClick}
-          disabled={isEditDisabled}
-          tooltip={
-            isEditDisabled
-              ? t('You do not have sufficient permissions to edit the chart')
-              : undefined
-          }
+      {/* <Button
+        buttonStyle="secondary"
+        buttonSize="small"
+        onClick={onEditChartClick}
+        disabled={isEditDisabled}
+        tooltip={
+          isEditDisabled
+            ? t('You do not have sufficient permissions to edit the chart')
+            : undefined
+        }
+      >
+        <Link
+          css={css`
+            &:hover {
+              text-decoration: none;
+            }
+          `}
+          to={url}
         >
-          <Link
-            css={css`
-              &:hover {
-                text-decoration: none;
-              }
-            `}
-            to={url}
-          >
-            {t('Edit chart')}
-          </Link>
-        </Button>
-      )}
+          {t('Edit chart')}
+        </Link>
+      </Button> */}
 
       <Button
         buttonStyle="primary"
@@ -145,7 +137,7 @@ const ModalFooter = ({ formData, closeModal }: ModalFooterProps) => {
         onClick={closeModal}
         data-test="close-drill-by-modal"
         css={css`
-          margin-left: ${theme.sizeUnit * 2}px;
+          margin-left: ${theme.gridUnit * 2}px;
         `}
       >
         {t('Close')}
@@ -316,35 +308,8 @@ export default function DrillByModal({
     },
     [dispatch, drillByConfigs, formData, getFormDataChangesFromConfigs],
   );
-  const breadcrumbItems = breadcrumbsData
-    .map((breadcrumb, index) => {
-      const isClickable = index < breadcrumbsData.length - 1;
-      const hasGroupBy = ensureIsArray(breadcrumb.groupby).length > 0;
-      const hasFilters = ensureIsArray(breadcrumb.filters).length > 0;
 
-      if (!hasGroupBy && !hasFilters) {
-        return undefined;
-      }
-
-      const groupbyText = ensureIsArray(breadcrumb.groupby)
-        .map(column => column.verbose_name || column.column_name)
-        .join(', ');
-
-      const filtersText = hasFilters
-        ? `(${ensureIsArray(breadcrumb.filters)
-            .map(filter => filter.formattedVal ?? String(filter.val))
-            .join(', ')})`
-        : '';
-
-      const title = `${groupbyText} ${filtersText}`.trim();
-      return {
-        title,
-        onClick: isClickable
-          ? () => onBreadcrumbClick(breadcrumb, index)
-          : undefined,
-      };
-    })
-    .filter((item): item is NonNullable<typeof item> => item !== undefined);
+  const breadcrumbs = useDrillByBreadcrumbs(breadcrumbsData, onBreadcrumbClick);
 
   const drilledFormData = useMemo(() => {
     let updatedFormData = { ...currentFormData };
@@ -464,64 +429,37 @@ export default function DrillByModal({
   return (
     <Modal
       css={css`
-        .ant-modal-footer {
+        .antd5-modal-footer {
           border-top: none;
         }
       `}
       show
       onHide={onHideModal ?? (() => null)}
-      name={t('Drill by: %s', chartName)}
       title={t('Drill by: %s', chartName)}
       footer={<ModalFooter formData={drilledFormData} />}
       responsive
       resizable
       resizableConfig={{
-        minHeight: theme.sizeUnit * 128,
-        minWidth: theme.sizeUnit * 128,
+        minHeight: theme.gridUnit * 128,
+        minWidth: theme.gridUnit * 128,
         defaultSize: {
           width: 'auto',
           height: '80vh',
         },
       }}
       draggable
-      destroyOnHidden
+      destroyOnClose
       maskClosable={false}
     >
-      <Flex
-        vertical
-        gap={theme.sizeUnit}
+      <div
         css={css`
+          display: flex;
+          flex-direction: column;
           height: 100%;
         `}
       >
         {metadataBar}
-        <Breadcrumb
-          css={css`
-            margin-bottom: ${theme.sizeUnit * 2}px;
-          `}
-          items={breadcrumbItems}
-          itemRender={(route, _, routes, paths) => {
-            const isLastElement = routes.indexOf(route) === routes.length - 1;
-            return isLastElement ? (
-              <span data-test="drill-by-breadcrumb-item">
-                {route.title}
-                {paths}
-              </span>
-            ) : (
-              <span
-                data-test="drill-by-breadcrumb-item"
-                role="button"
-                tabIndex={0}
-                onClick={route.onClick}
-                css={css`
-                  cursor: pointer;
-                `}
-              >
-                {route.title}
-              </span>
-            );
-          }}
-        />
+        {breadcrumbs}
         {displayModeToggle}
         {isChartDataLoading && <Loading />}
         {!isChartDataLoading && !chartDataResult && (
@@ -543,7 +481,7 @@ export default function DrillByModal({
           chartDataResult &&
           resultsTable}
         {contextMenu}
-      </Flex>
+      </div>
     </Modal>
   );
 }

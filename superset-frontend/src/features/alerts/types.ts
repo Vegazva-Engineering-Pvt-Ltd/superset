@@ -45,7 +45,6 @@ export enum NotificationMethodOption {
   Email = 'Email',
   Slack = 'Slack',
   SlackV2 = 'SlackV2',
-  Webhook = 'Webhook',
 }
 
 export type SelectValue = {
@@ -91,19 +90,8 @@ export type MetaObject = {
 
 export type DashboardState = {
   activeTabs?: Array<string>;
-  dataMask?: object;
+  dataMask?: Object;
   anchor?: string;
-  nativeFilters?: Array<ExtraNativeFilter>;
-};
-
-export type ExtraNativeFilter = {
-  filterName?: string;
-  filterType?: string;
-  columnName?: string;
-  columnLabel?: string;
-  filterValues?: Array<any> | [];
-  nativeFilterId?: string | null;
-  optionFilterValues?: Array<any> | [];
 };
 
 export type Extra = {
@@ -174,7 +162,6 @@ export enum RecipientIconName {
   Email = 'Email',
   Slack = 'Slack',
   SlackV2 = 'SlackV2',
-  Webhook = 'Webhook',
 }
 export interface AlertsReportsConfig {
   ALERT_REPORTS_DEFAULT_WORKING_TIMEOUT: number;
@@ -204,36 +191,3 @@ export enum ContentType {
   Dashboard = 'dashboard',
   Chart = 'chart',
 }
-
-export type NativeFilterObject = {
-  cascadeParentIds: any[];
-  chartsInScope: number[];
-  controlValues: {
-    defaultToFirstItem: boolean;
-    enableEmptyFilter: boolean;
-    inverseSelection: boolean;
-    multiSelect: boolean;
-    searchAllOptions: boolean;
-  };
-  defaultDataMask: {
-    extraFormData: Record<string, any>;
-    filterState: Record<string, any>;
-    ownState: Record<string, any>;
-  };
-  description: string;
-  filterType: string;
-  id: string;
-  name: string;
-  scope: {
-    excluded: any[];
-    rootPath: string[];
-  };
-  tabsInScope: string[];
-  targets: Array<{
-    column: {
-      name: string;
-    };
-    datasetId: number;
-  }>;
-  type: string;
-};

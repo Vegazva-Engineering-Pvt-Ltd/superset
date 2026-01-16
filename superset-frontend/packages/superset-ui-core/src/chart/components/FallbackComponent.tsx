@@ -17,8 +17,8 @@
  * under the License.
  */
 
-import { t } from '@apache-superset/core';
-import { SupersetTheme } from '@apache-superset/core/ui';
+import { t } from '@superset-ui/core';
+import { SupersetTheme } from '../../style';
 import { FallbackPropsWithDimension } from './SuperChart';
 
 export type Props = FallbackPropsWithDimension;
@@ -27,8 +27,8 @@ export default function FallbackComponent({ error, height, width }: Props) {
   return (
     <div
       css={(theme: SupersetTheme) => ({
-        backgroundColor: theme.colorBgContainer,
-        color: theme.colorText,
+        backgroundColor: theme.colors.grayscale.dark2,
+        color: theme.colors.grayscale.light5,
         overflow: 'auto',
         padding: 32,
       })}

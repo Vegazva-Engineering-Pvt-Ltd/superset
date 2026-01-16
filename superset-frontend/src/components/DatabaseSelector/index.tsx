@@ -24,11 +24,14 @@ import {
   useRef,
   useCallback,
 } from 'react';
-import { t } from '@apache-superset/core';
-import { SupersetClient, SupersetError } from '@superset-ui/core';
-import { styled } from '@apache-superset/core/ui';
+import { styled, SupersetClient, SupersetError, t } from '@superset-ui/core';
+import type { LabeledValue as AntdLabeledValue } from 'antd-v5/lib/select';
 import rison from 'rison';
-import RefreshLabel from '@superset-ui/core/components/RefreshLabel';
+import { AsyncSelect, Select } from 'src/components';
+import ErrorMessageWithStackTrace from 'src/components/ErrorMessage/ErrorMessageWithStackTrace';
+import Label from 'src/components/Label';
+import { FormLabel } from 'src/components/Form';
+import RefreshLabel from 'src/components/RefreshLabel';
 import { useToasts } from 'src/components/MessageToasts/withToasts';
 import {
   useCatalogs,
@@ -36,21 +39,6 @@ import {
   useSchemas,
   SchemaOption,
 } from 'src/hooks/apiResources';
-import {
-  Select,
-  AsyncSelect,
-  Label,
-  FormLabel,
-  LabeledValue as AntdLabeledValue,
-} from '@superset-ui/core/components';
-
-import { ErrorMessageWithStackTrace } from 'src/components';
-import type {
-  DatabaseSelectorProps,
-  DatabaseValue,
-  DatabaseObject,
-} from './types';
-import { StyledFormLabel } from './styles';
 
 const DatabaseSelectorWrapper = styled.div`
   ${({ theme }) => `
@@ -58,7 +46,8 @@ const DatabaseSelectorWrapper = styled.div`
       display: flex;
       align-items: center;
       width: 30px;
-      margin-left: ${theme.sizeUnit}px;
+      margin-left: ${theme.gridUnit}px;
+      margin-top: ${theme.gridUnit * 5}px;
     }
 
     .section {
@@ -68,12 +57,12 @@ const DatabaseSelectorWrapper = styled.div`
     }
 
     .select {
-      width: calc(100% - 30px - ${theme.sizeUnit}px);
+      width: calc(100% - 30px - ${theme.gridUnit}px);
       flex: 1;
     }
 
     & > div {
-      margin-bottom: ${theme.sizeUnit * 4}px;
+      margin-bottom: ${theme.gridUnit * 4}px;
     }
   `}
 `;
@@ -82,7 +71,7 @@ const LabelStyle = styled.div`
   display: flex;
   flex-direction: row;
   align-items: center;
-  margin-left: ${({ theme }) => theme.sizeUnit - 2}px;
+  margin-left: ${({ theme }) => theme.gridUnit - 2}px;
 
   .backend {
     overflow: visible;
@@ -93,6 +82,38 @@ const LabelStyle = styled.div`
     text-overflow: ellipsis;
   }
 `;
+
+type DatabaseValue = {
+  label: ReactNode;
+  value: number;
+  id: number;
+  database_name: string;
+  backend?: string;
+};
+
+export type DatabaseObject = {
+  id: number;
+  database_name: string;
+  backend?: string;
+  allow_multi_catalog?: boolean;
+};
+
+export interface DatabaseSelectorProps {
+  db?: DatabaseObject | null;
+  emptyState?: ReactNode;
+  formMode?: boolean;
+  getDbList?: (arg0: any) => void;
+  handleError: (msg: string) => void;
+  isDatabaseSelectEnabled?: boolean;
+  onDbChange?: (db: DatabaseObject) => void;
+  onEmptyResults?: (searchText?: string) => void;
+  onCatalogChange?: (catalog?: string) => void;
+  catalog?: string | null;
+  onSchemaChange?: (schema?: string) => void;
+  schema?: string;
+  readOnly?: boolean;
+  sqlLabMode?: boolean;
+}
 
 const SelectLabel = ({
   backend,
@@ -116,7 +137,7 @@ interface AntdLabeledValueWithOrder extends AntdLabeledValue {
   order: number;
 }
 
-export function DatabaseSelector({
+export default function DatabaseSelector({
   db,
   formMode = false,
   emptyState,
@@ -198,7 +219,7 @@ export function DatabaseSelector({
               />
             ),
             value: row.id,
-            id: `${row.backend}-${row.database_name}-${row.id}`,
+            id: row.id,
             database_name: row.database_name,
             backend: row.backend,
             allow_multi_catalog: row.allow_multi_catalog,
@@ -321,14 +342,11 @@ export function DatabaseSelector({
     value: { label: string; value: number },
     database: DatabaseValue,
   ) {
-    // the database id is actually stored in the value property; the ID is used
-    // for the DOM, so it can't be an integer
-    const databaseWithId = { ...database, id: database.value };
-    setCurrentDb(databaseWithId);
+    setCurrentDb(database);
     setCurrentCatalog(undefined);
     setCurrentSchema(undefined);
     if (onDbChange) {
-      onDbChange(databaseWithId);
+      onDbChange(database);
     }
     if (onCatalogChange) {
       onCatalogChange(undefined);
@@ -374,27 +392,23 @@ export function DatabaseSelector({
         tooltipContent={t('Force refresh catalog list')}
       />
     );
-    return (
-      <>
-        <StyledFormLabel>{t('Catalog')}</StyledFormLabel>
-        {renderSelectRow(
-          <Select
-            ariaLabel={t('Select catalog or type to search catalogs')}
-            disabled={!currentDb || readOnly}
-            labelInValue
-            loading={loadingCatalogs}
-            name="select-catalog"
-            notFoundContent={t('No compatible catalog found')}
-            placeholder={t('Select catalog or type to search catalogs')}
-            onChange={item => changeCatalog(item as CatalogOption)}
-            options={catalogOptions}
-            showSearch
-            value={currentCatalog || undefined}
-            allowClear
-          />,
-          refreshIcon,
-        )}
-      </>
+    return renderSelectRow(
+      <Select
+        ariaLabel={t('Select catalog or type to search catalogs')}
+        disabled={!currentDb || readOnly}
+        header={<FormLabel>{t('Catalog')}</FormLabel>}
+        labelInValue
+        loading={loadingCatalogs}
+        name="select-catalog"
+        notFoundContent={t('No compatible catalog found')}
+        placeholder={t('Select catalog or type to search catalogs')}
+        onChange={item => changeCatalog(item as CatalogOption)}
+        options={catalogOptions}
+        showSearch
+        value={currentCatalog || undefined}
+        allowClear
+      />,
+      refreshIcon,
     );
   }
 
@@ -405,27 +419,23 @@ export function DatabaseSelector({
         tooltipContent={t('Force refresh schema list')}
       />
     );
-    return (
-      <>
-        <StyledFormLabel>{t('Schema')}</StyledFormLabel>
-        {renderSelectRow(
-          <Select
-            ariaLabel={t('Select schema or type to search schemas')}
-            disabled={!currentDb || readOnly}
-            labelInValue
-            loading={loadingSchemas}
-            name="select-schema"
-            notFoundContent={t('No compatible schema found')}
-            placeholder={t('Select schema or type to search schemas')}
-            onChange={item => changeSchema(item as SchemaOption)}
-            options={schemaOptions}
-            showSearch
-            value={currentSchema}
-            allowClear
-          />,
-          refreshIcon,
-        )}
-      </>
+    return renderSelectRow(
+      <Select
+        ariaLabel={t('Select schema or type to search schemas')}
+        disabled={!currentDb || readOnly}
+        header={<FormLabel>{t('Schema')}</FormLabel>}
+        labelInValue
+        loading={loadingSchemas}
+        name="select-schema"
+        notFoundContent={t('No compatible schema found')}
+        placeholder={t('Select schema or type to search schemas')}
+        onChange={item => changeSchema(item as SchemaOption)}
+        options={schemaOptions}
+        showSearch
+        value={currentSchema}
+        allowClear
+      />,
+      refreshIcon,
     );
   }
 
@@ -444,5 +454,3 @@ export function DatabaseSelector({
     </DatabaseSelectorWrapper>
   );
 }
-
-export type { DatabaseObject };

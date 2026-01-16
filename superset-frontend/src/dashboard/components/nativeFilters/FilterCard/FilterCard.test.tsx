@@ -230,7 +230,7 @@ const renderContent = (filter = baseFilter, initialState = baseInitialState) =>
 test('filter card title, type, scope, dependencies', () => {
   renderContent();
   expect(screen.getByText('Native filter 1')).toBeVisible();
-  expect(screen.getByLabelText('filter')).toBeVisible();
+  expect(screen.getByLabelText('filter-small')).toBeVisible();
 
   expect(screen.getByText('Filter type')).toBeVisible();
   expect(screen.getByText('Select filter')).toBeVisible();
@@ -326,14 +326,10 @@ test('open modal on edit filter button click', async () => {
   const editButton = screen.getByRole('img', { name: /edit/i });
 
   expect(
-    screen.queryByRole('dialog', {
-      name: /filters and customization settings/i,
-    }),
+    screen.queryByRole('dialog', { name: /add and edit filters/i }),
   ).not.toBeInTheDocument();
   userEvent.click(editButton);
   expect(
-    await screen.findByRole('dialog', {
-      name: /filters and customization settings/i,
-    }),
+    await screen.findByRole('dialog', { name: /add and edit filters/i }),
   ).toBeInTheDocument();
 });

@@ -24,19 +24,18 @@ import {
   RefObject,
 } from 'react';
 
-import { withTheme } from '@apache-superset/core/ui';
+import { withTheme } from '@superset-ui/core';
 
-import type {
-  ListViewFilterValue as FilterValue,
-  ListViewFilters as Filters,
+import {
+  FilterValue,
+  Filters,
   InternalFilter,
   SelectOption,
-} from '../types';
-import type { FilterHandler } from './types';
+} from 'src/components/ListView/types';
 import SearchFilter from './Search';
 import SelectFilter from './Select';
 import DateRangeFilter from './DateRange';
-import NumericalRangeFilter from './NumericalRange';
+import { FilterHandler } from './Base';
 
 interface UIFiltersProps {
   filters: Filters;
@@ -76,13 +75,6 @@ function UIFilters(
             selects,
             toolTipDescription,
             onFilterUpdate,
-            loading,
-            dateFilterValueType,
-            min,
-            max,
-            dropdownStyle,
-            autoComplete,
-            inputName,
           },
           index,
         ) => {
@@ -111,8 +103,6 @@ function UIFilters(
                 }}
                 paginate={paginate}
                 selects={selects}
-                loading={loading ?? false}
-                dropdownStyle={dropdownStyle}
               />
             );
           }
@@ -123,7 +113,7 @@ function UIFilters(
                 Header={Header}
                 initialValue={initialValue}
                 key={key}
-                name={inputName ?? id}
+                name={id}
                 toolTipDescription={toolTipDescription}
                 onSubmit={(value: string) => {
                   if (onFilterUpdate) {
@@ -132,7 +122,6 @@ function UIFilters(
 
                   updateFilterValue(index, value);
                 }}
-                autoComplete={autoComplete}
               />
             );
           }
@@ -142,21 +131,6 @@ function UIFilters(
                 ref={filterRefs[index]}
                 Header={Header}
                 initialValue={initialValue}
-                key={key}
-                name={id}
-                onSubmit={value => updateFilterValue(index, value)}
-                dateFilterValueType={dateFilterValueType || 'unix'}
-              />
-            );
-          }
-          if (input === 'numerical_range') {
-            return (
-              <NumericalRangeFilter
-                ref={filterRefs[index]}
-                Header={Header}
-                initialValue={initialValue}
-                min={min}
-                max={max}
                 key={key}
                 name={id}
                 onSubmit={value => updateFilterValue(index, value)}

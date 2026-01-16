@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { SupersetTheme } from '@apache-superset/core/ui';
+import { SupersetTheme } from '@superset-ui/core';
 import type { GaugeSeriesOption } from 'echarts/charts';
 
 export const defaultGaugeSeriesOption = (
@@ -24,25 +24,25 @@ export const defaultGaugeSeriesOption = (
 ): GaugeSeriesOption => ({
   splitLine: {
     lineStyle: {
-      color: theme.colorPrimary,
+      color: theme.colors.primary.base,
     },
   },
   axisLine: {
     lineStyle: {
-      color: [[1, theme.colorSplit]],
+      color: [[1, theme.colors.primary.light4]],
     },
   },
   axisLabel: {
-    color: theme.colorText,
+    color: theme.colors.grayscale.dark1,
   },
   axisTick: {
     lineStyle: {
       width: 2,
-      color: theme.colorPrimary,
+      color: theme.colors.primary.base,
     },
   },
   detail: {
-    color: theme.colorText,
+    color: 'auto',
   },
 });
 

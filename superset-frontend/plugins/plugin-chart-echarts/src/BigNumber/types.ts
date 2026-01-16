@@ -47,13 +47,10 @@ export type BigNumberWithTrendlineFormData = BigNumberTotalFormData & {
     b: number;
   };
   compareLag?: string | number;
-  showXAxis?: boolean;
-  showXAxisMinMaxLabels?: boolean;
-  showYAxis?: boolean;
-  showYAxisMinMaxLabels?: boolean;
 };
 
-export interface BigNumberTotalChartDataResponseResult extends ChartDataResponseResult {
+export interface BigNumberTotalChartDataResponseResult
+  extends ChartDataResponseResult {
   data: BigNumberDatum[];
 }
 
@@ -78,16 +75,10 @@ export type BigNumberVizProps = {
   bigNumberFallback?: TimeSeriesDatum;
   headerFormatter: ValueFormatter | TimeFormatter;
   formatTime?: TimeFormatter;
-  metricName?: string;
-  friendlyMetricName?: string;
-  metricNameFontSize?: number;
-  showMetricName?: boolean;
   headerFontSize: number;
   kickerFontSize?: number;
-  subheader?: string;
-  subtitle: string;
+  subheader: string;
   subheaderFontSize: number;
-  subtitleFontSize: number;
   showTimestamp?: boolean;
   showTrendLine?: boolean;
   startYAxisAtZero?: boolean;

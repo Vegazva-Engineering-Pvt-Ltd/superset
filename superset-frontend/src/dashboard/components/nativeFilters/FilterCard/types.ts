@@ -18,7 +18,6 @@
  */
 import { ReactNode } from 'react';
 import { Filter } from '@superset-ui/core';
-import { FilterElement } from '../FilterBar/FilterControls/types';
 
 export enum FilterCardPlacement {
   Right = 'right',
@@ -28,14 +27,14 @@ export enum FilterCardPlacement {
 
 export interface FilterCardProps {
   children: ReactNode;
-  filter: FilterElement;
+  filter: Filter;
   getPopupContainer?: (node: HTMLElement) => HTMLElement;
   isVisible?: boolean;
   placement: FilterCardPlacement;
 }
 
 export interface FilterCardRowProps {
-  filter: FilterElement;
+  filter: Filter;
 }
 
 export interface DependencyValueProps {

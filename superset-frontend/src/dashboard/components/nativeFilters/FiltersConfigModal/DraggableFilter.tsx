@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { styled } from '@apache-superset/core/ui';
+import { styled } from '@superset-ui/core';
 import { useRef, FC } from 'react';
 import {
   DragSourceMonitor,
@@ -25,23 +25,21 @@ import {
   useDrop,
   XYCoord,
 } from 'react-dnd';
-import { Icons } from '@superset-ui/core/components/Icons';
-import type { IconType } from '@superset-ui/core/components/Icons/types';
-import { isDivider } from './utils';
+import Icons, { IconType } from 'src/components/Icons';
 
 interface TitleContainerProps {
   readonly isDragging: boolean;
 }
 
-export const FILTER_TYPE = 'FILTER';
-export const CUSTOMIZATION_TYPE = 'CUSTOMIZATION';
+const FILTER_TYPE = 'FILTER';
 
 const Container = styled.div<TitleContainerProps>`
-  ${({ isDragging }) => `
+  ${({ isDragging, theme }) => `
     opacity: ${isDragging ? 0.3 : 1};
     cursor: ${isDragging ? 'grabbing' : 'pointer'};
     width: 100%;
     display: flex;
+    padding:  ${theme.gridUnit}px;
   `}
 `;
 
@@ -49,72 +47,40 @@ const DragIcon = styled(Icons.Drag, {
   shouldForwardProp: propName => propName !== 'isDragging',
 })<IconType & { isDragging: boolean }>`
   ${({ isDragging, theme }) => `
-    font-size: ${theme.fontSize}px;
+    font-size: ${theme.typography.sizes.m}px;
+    margin-top: 15px;
     cursor: ${isDragging ? 'grabbing' : 'grab'};
-    padding-left: ${theme.sizeUnit}px;
+    padding-left: ${theme.gridUnit}px;
   `}
 `;
 
 interface FilterTabTitleProps {
   index: number;
   filterIds: string[];
-  onRearrange: (
-    dragItemIndex: number,
-    targetIndex: number,
-    itemId: string,
-  ) => void;
-  onCrossListDrop?: (
-    sourceId: string,
-    targetIndex: number,
-    sourceType: 'filter' | 'customization',
-  ) => void;
-  dragType?: string;
+  onRearrange: (dragItemIndex: number, targetIndex: number) => void;
 }
 
 interface DragItem {
   index: number;
   filterIds: string[];
   type: string;
-  isDivider: boolean;
-  dragType: string;
 }
 
 export const DraggableFilter: FC<FilterTabTitleProps> = ({
   index,
   onRearrange,
-  onCrossListDrop,
   filterIds,
-  dragType = FILTER_TYPE,
   children,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const itemId = filterIds[0];
-  const isDividerItem = isDivider(itemId);
-
   const [{ isDragging }, drag] = useDrag({
-    item: {
-      filterIds,
-      type: dragType,
-      index,
-      isDivider: isDividerItem,
-      dragType,
-    },
+    item: { filterIds, type: FILTER_TYPE, index },
     collect: (monitor: DragSourceMonitor) => ({
       isDragging: monitor.isDragging(),
     }),
   });
-
   const [, drop] = useDrop({
-    accept: [FILTER_TYPE, CUSTOMIZATION_TYPE],
-    drop: (item: DragItem) => {
-      const isCrossListDrop = item.dragType !== dragType;
-
-      if (isCrossListDrop && item.isDivider && onCrossListDrop) {
-        const sourceType: 'filter' | 'customization' =
-          item.dragType === FILTER_TYPE ? 'filter' : 'customization';
-        onCrossListDrop(item.filterIds[0], index, sourceType);
-      }
-    },
+    accept: FILTER_TYPE,
     hover: (item: DragItem, monitor: DropTargetMonitor) => {
       if (!ref.current) {
         return;
@@ -123,30 +89,43 @@ export const DraggableFilter: FC<FilterTabTitleProps> = ({
       const dragIndex = item.index;
       const hoverIndex = index;
 
-      if (dragIndex === hoverIndex && item.dragType === dragType) {
+      // Don't replace items with themselves
+      if (dragIndex === hoverIndex) {
         return;
       }
-
+      // Determine rectangle on screen
       const hoverBoundingRect = ref.current?.getBoundingClientRect();
+
+      // Get vertical middle
       const hoverMiddleY =
         (hoverBoundingRect.bottom - hoverBoundingRect.top) / 2;
+
+      // Determine mouse position
       const clientOffset = monitor.getClientOffset();
+
+      // Get pixels to the top
       const hoverClientY = (clientOffset as XYCoord).y - hoverBoundingRect.top;
 
-      const isCrossListDrop = item.dragType !== dragType;
+      // Only perform the move when the mouse has crossed half of the items height
+      // When dragging downwards, only move when the cursor is below 50%
+      // When dragging upwards, only move when the cursor is above 50%
 
-      if (isCrossListDrop) {
-        return;
-      }
-
+      // Dragging downwards
       if (dragIndex < hoverIndex && hoverClientY < hoverMiddleY) {
         return;
       }
+
+      // Dragging upwards
       if (dragIndex > hoverIndex && hoverClientY > hoverMiddleY) {
         return;
       }
 
-      onRearrange(dragIndex, hoverIndex, item.filterIds[0]);
+      onRearrange(dragIndex, hoverIndex);
+      // Note: we're mutating the monitor item here.
+      // Generally it's better to avoid mutations,
+      // but it's good here for the sake of performance
+      // to avoid expensive index searches.
+      // eslint-disable-next-line no-param-reassign
       item.index = hoverIndex;
     },
   });

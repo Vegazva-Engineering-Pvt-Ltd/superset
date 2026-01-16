@@ -17,7 +17,7 @@
  * under the License.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { t } from '@apache-superset/core';
+import { t } from '@superset-ui/core';
 import {
   useChartEditModal,
   useFavoriteStatus,
@@ -42,10 +42,8 @@ import { LoadingCards } from 'src/pages/Home';
 import ChartCard from 'src/features/charts/ChartCard';
 import Chart from 'src/types/Chart';
 import handleResourceExport from 'src/utils/export';
-import { Loading } from '@superset-ui/core/components';
-import { ErrorBoundary } from 'src/components';
-import { Icons } from '@superset-ui/core/components/Icons';
-import { navigateTo } from 'src/utils/navigationUtils';
+import Loading from 'src/components/Loading';
+import ErrorBoundary from 'src/components/ErrorBoundary';
 import EmptyState from './EmptyState';
 import { WelcomeTable } from './types';
 import SubMenu from './SubMenu';
@@ -132,17 +130,12 @@ function ChartTable({
     setLoaded(true);
   }, [activeTab]);
 
-  const handleBulkChartExport = async (chartsToExport: Chart[]) => {
+  const handleBulkChartExport = (chartsToExport: Chart[]) => {
     const ids = chartsToExport.map(({ id }) => id);
-    setPreparingExport(true);
-    try {
-      await handleResourceExport('chart', ids, () => {
-        setPreparingExport(false);
-      });
-    } catch (error) {
+    handleResourceExport('chart', ids, () => {
       setPreparingExport(false);
-      addDangerToast(t('There was an issue exporting the selected charts'));
-    }
+    });
+    setPreparingExport(true);
   };
 
   const menuTabs = [
@@ -189,19 +182,17 @@ function ChartTable({
       <SubMenu
         activeChild={activeTab}
         tabs={menuTabs}
-        backgroundColor="transparent"
         buttons={[
           {
-            icon: (
-              <Icons.PlusOutlined
-                iconSize="m"
-                data-test="add-annotation-layer-button"
-              />
+            name: (
+              <>
+                <i className="fa fa-plus" />
+                {t('Chart')}
+              </>
             ),
-            name: t('Chart'),
-            buttonStyle: 'secondary',
+            buttonStyle: 'tertiary',
             onClick: () => {
-              navigateTo('/chart/add', { assign: true });
+              window.location.assign('/chart/add');
             },
           },
           {

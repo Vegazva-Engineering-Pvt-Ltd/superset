@@ -16,29 +16,51 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { render, screen } from 'spec/helpers/testing-library';
+import { render, screen, userEvent } from 'spec/helpers/testing-library';
+import { Menu } from 'src/components/Menu';
 import SaveDatasetActionButton from 'src/SqlLab/components/SaveDatasetActionButton';
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
+const overlayMenu = (
+  <Menu>
+    <Menu.Item>Save dataset</Menu.Item>
+  </Menu>
+);
+
 describe('SaveDatasetActionButton', () => {
   test('renders a split save button', async () => {
-    const onSaveAsExplore = jest.fn();
     render(
       <SaveDatasetActionButton
         setShowSave={() => true}
-        onSaveAsExplore={onSaveAsExplore}
+        overlayMenu={overlayMenu}
       />,
     );
 
-    const saveBtn = screen.getByRole('button', { name: 'Save' });
-    const saveDatasetBtn = screen.getByRole('button', {
-      name: /save dataset/i,
-    });
+    const saveBtn = screen.getByRole('button', { name: /save/i });
+    const caretBtn = screen.getByRole('button', { name: /caret-down/i });
 
     expect(
-      await screen.findByRole('button', { name: 'Save' }),
+      await screen.findByRole('button', { name: /save/i }),
     ).toBeInTheDocument();
     expect(saveBtn).toBeVisible();
-    expect(saveDatasetBtn).toBeVisible();
+    expect(caretBtn).toBeVisible();
+  });
+
+  test('renders a "save dataset" dropdown menu item when user clicks caret button', async () => {
+    render(
+      <SaveDatasetActionButton
+        setShowSave={() => true}
+        overlayMenu={overlayMenu}
+      />,
+    );
+
+    const caretBtn = screen.getByRole('button', { name: /caret-down/i });
+    expect(
+      await screen.findByRole('button', { name: /caret-down/i }),
+    ).toBeInTheDocument();
+    userEvent.click(caretBtn);
+
+    const saveDatasetMenuItem = screen.getByText(/save dataset/i);
+
+    expect(saveDatasetMenuItem).toBeInTheDocument();
   });
 });

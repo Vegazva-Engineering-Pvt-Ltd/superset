@@ -18,7 +18,6 @@
  */
 import { useCallback, useMemo } from 'react';
 import { MinusSquareOutlined, PlusSquareOutlined } from '@ant-design/icons';
-import { t } from '@apache-superset/core';
 import {
   AdhocMetric,
   BinaryQueryObjectFilterClause,
@@ -32,8 +31,10 @@ import {
   isFeatureEnabled,
   isPhysicalColumn,
   NumberFormatter,
+  styled,
+  t,
+  useTheme,
 } from '@superset-ui/core';
-import { styled, useTheme } from '@apache-superset/core/ui';
 import { aggregatorTemplates, PivotTable, sortAs } from './react-pivottable';
 import {
   FilterType,
@@ -50,54 +51,26 @@ const Styles = styled.div<PivotTableStylesProps>`
       width: ${
         typeof width === 'string' ? parseInt(width, 10) : width - margin * 2
       }px;
+      white-space: nowrap;
  `}
 `;
 
 const PivotTableWrapper = styled.div`
-  ${({ theme }) => `
-    height: 100%;
-    max-width: inherit;
-    overflow: auto;
-
-    /* Chrome/Safari/Edge webkit scrollbar styling */
-    &::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
-    }
-
-    &::-webkit-scrollbar-track {
-      background: ${theme.colorFillQuaternary};
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background: ${theme.colorFillSecondary};
-      border-radius: ${theme.borderRadiusSM}px;
-
-      &:hover {
-        background: ${theme.colorFillTertiary};
-      }
-    }
-
-    &::-webkit-scrollbar-corner {
-      background: ${theme.colorFillQuaternary};
-    }
-
-    /* Firefox scrollbar styling */
-    scrollbar-width: thin;
-    scrollbar-color: ${theme.colorFillSecondary} ${theme.colorFillQuaternary};
-  `}
+  height: 100%;
+  max-width: inherit;
+  overflow: auto;
 `;
 
 const METRIC_KEY = t('Metric');
 const vals = ['value'];
 
 const StyledPlusSquareOutlined = styled(PlusSquareOutlined)`
-  stroke: ${({ theme }) => theme.colorBorderSecondary};
+  stroke: ${({ theme }) => theme.colors.grayscale.light2};
   stroke-width: 16px;
 `;
 
 const StyledMinusSquareOutlined = styled(MinusSquareOutlined)`
-  stroke: ${({ theme }) => theme.colorBorderSecondary};
+  stroke: ${({ theme }) => theme.colors.grayscale.light2};
   stroke-width: 16px;
 `;
 
@@ -432,7 +405,7 @@ export default function PivotTableChart(props: PivotTableProps) {
 
       const [key, val] = filtersEntries[filtersEntries.length - 1];
 
-      let updatedFilters = { ...selectedFilters };
+      let updatedFilters = { ...(selectedFilters || {}) };
       // multi select
       // if (selectedFilters && isActiveFilterValue(key, val)) {
       //   updatedFilters[key] = selectedFilters[key].filter((x: DataRecordValue) => x !== val);
@@ -566,7 +539,7 @@ export default function PivotTableChart(props: PivotTableProps) {
   );
 
   return (
-    <Styles height={height} width={width} margin={theme.sizeUnit * 4}>
+    <Styles height={height} width={width} margin={theme.gridUnit * 4}>
       <PivotTableWrapper>
         <PivotTable
           data={unpivotedData}

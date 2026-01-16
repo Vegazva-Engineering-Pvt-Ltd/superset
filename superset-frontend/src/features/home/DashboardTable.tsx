@@ -17,8 +17,7 @@
  * under the License.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { t } from '@apache-superset/core';
-import { SupersetClient } from '@superset-ui/core';
+import { SupersetClient, t } from '@superset-ui/core';
 import { useFavoriteStatus, useListViewResource } from 'src/views/CRUD/hooks';
 import { Dashboard, DashboardTableProps, TableTab } from 'src/views/CRUD/types';
 import handleResourceExport from 'src/utils/export';
@@ -37,11 +36,10 @@ import {
   handleDashboardDelete,
 } from 'src/views/CRUD/utils';
 import withToasts from 'src/components/MessageToasts/withToasts';
-import { DeleteModal, Loading } from '@superset-ui/core/components';
+import Loading from 'src/components/Loading';
+import DeleteModal from 'src/components/DeleteModal';
 import PropertiesModal from 'src/dashboard/components/PropertiesModal';
 import DashboardCard from 'src/features/dashboards/DashboardCard';
-import { Icons } from '@superset-ui/core/components/Icons';
-import { navigateTo } from 'src/utils/navigationUtils';
 import EmptyState from './EmptyState';
 import SubMenu from './SubMenu';
 import { WelcomeTable } from './types';
@@ -119,17 +117,12 @@ function DashboardTable({
     setLoaded(true);
   }, [activeTab]);
 
-  const handleBulkDashboardExport = async (dashboardsToExport: Dashboard[]) => {
+  const handleBulkDashboardExport = (dashboardsToExport: Dashboard[]) => {
     const ids = dashboardsToExport.map(({ id }) => id);
-    setPreparingExport(true);
-    try {
-      await handleResourceExport('dashboard', ids, () => {
-        setPreparingExport(false);
-      });
-    } catch (error) {
+    handleResourceExport('dashboard', ids, () => {
       setPreparingExport(false);
-      addDangerToast(t('There was an issue exporting the selected dashboards'));
-    }
+    });
+    setPreparingExport(true);
   };
 
   const handleDashboardEdit = (edits: Dashboard) =>
@@ -188,20 +181,18 @@ function DashboardTable({
     <>
       <SubMenu
         activeChild={activeTab}
-        backgroundColor="transparent"
         tabs={menuTabs}
         buttons={[
           {
-            icon: (
-              <Icons.PlusOutlined
-                iconSize="m"
-                data-test="add-annotation-layer-button"
-              />
+            name: (
+              <>
+                <i className="fa fa-plus" />
+                {t('Dashboard')}
+              </>
             ),
-            name: t('Dashboard'),
-            buttonStyle: 'secondary',
+            buttonStyle: 'tertiary',
             onClick: () => {
-              navigateTo('/dashboard/new', { assign: true });
+              window.location.assign('/dashboard/new');
             },
           },
           {
@@ -243,7 +234,6 @@ function DashboardTable({
               addDangerToast,
               activeTab,
               user?.userId,
-              getData,
             );
             setDashboardToDelete(null);
           }}

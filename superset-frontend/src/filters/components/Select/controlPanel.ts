@@ -16,8 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { t } from '@apache-superset/core';
-import { validateNonEmpty } from '@superset-ui/core';
+import { t, validateNonEmpty } from '@superset-ui/core';
 import {
   ControlPanelConfig,
   sharedControls,
@@ -28,7 +27,6 @@ const {
   enableEmptyFilter,
   inverseSelection,
   multiSelect,
-  creatable,
   defaultToFirstItem,
   searchAllOptions,
   sortAscending,
@@ -65,18 +63,6 @@ const config: ControlPanelConfig = {
               label: t('Sort ascending'),
               default: sortAscending,
               description: t('Check for sorting ascending'),
-            },
-          },
-        ],
-        [
-          {
-            name: 'creatable',
-            config: {
-              type: 'CheckboxControl',
-              label: t('Allow creation of new values'),
-              default: creatable,
-              affectsDataMask: true,
-              renderTrigger: true,
             },
           },
         ],

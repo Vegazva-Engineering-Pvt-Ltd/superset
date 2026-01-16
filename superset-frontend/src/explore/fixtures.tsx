@@ -17,8 +17,7 @@
  * under the License.
  */
 
-import { t } from '@apache-superset/core';
-import { DatasourceType, VizType } from '@superset-ui/core';
+import { DatasourceType, t, VizType } from '@superset-ui/core';
 import {
   ColumnMeta,
   ColumnOption,
@@ -134,11 +133,9 @@ export const exploreInitialData: ExplorePageInitialData = {
     id: 8,
     type: DatasourceType.Table,
     columns: [{ column_name: 'a' }],
-    metrics: [
-      { metric_name: 'first', uuid: '1' },
-      { metric_name: 'second', uuid: '2' },
-    ],
+    metrics: [{ metric_name: 'first' }, { metric_name: 'second' }],
     column_formats: {},
+    currency_formats: {},
     verbose_map: {},
     main_dttm_col: '',
     datasource_name: '8__table',
@@ -157,11 +154,12 @@ export const fallbackExploreInitialData: ExplorePageInitialData = {
     columns: [],
     metrics: [],
     column_formats: {},
+    currency_formats: {},
     verbose_map: {},
     main_dttm_col: '',
     owners: [],
-    datasource_name: '',
-    name: '',
+    datasource_name: 'missing_datasource',
+    name: 'missing_datasource',
     description: null,
   },
   slice: null,

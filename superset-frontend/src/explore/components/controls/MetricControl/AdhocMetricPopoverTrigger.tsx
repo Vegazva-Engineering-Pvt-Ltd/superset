@@ -17,8 +17,7 @@
  * under the License.
  */
 import { PureComponent, ReactNode } from 'react';
-import { t } from '@apache-superset/core';
-import { Metric } from '@superset-ui/core';
+import { Metric, t } from '@superset-ui/core';
 import AdhocMetricEditPopoverTitle from 'src/explore/components/controls/MetricControl/AdhocMetricEditPopoverTitle';
 import { ExplorePopoverContent } from 'src/explore/components/ExploreContentPopover';
 import {
@@ -38,7 +37,7 @@ export type AdhocMetricPopoverTriggerProps = {
   onMetricEdit(newMetric: Metric, oldMetric: Metric): void;
   columns: { column_name: string; type: string }[];
   savedMetricsOptions: savedMetricType[];
-  savedMetric: savedMetricType | Record<string, never>;
+  savedMetric: savedMetricType;
   datasource: Datasource & ISaveableDatasource;
   children: ReactNode;
   isControlledComponent?: boolean;
@@ -202,8 +201,8 @@ class AdhocMetricPopoverTrigger extends PureComponent<
     const { visible, togglePopover, closePopover } = isControlledComponent
       ? {
           visible: this.props.visible,
-          togglePopover: this.props.togglePopover ?? this.togglePopover,
-          closePopover: this.props.closePopover ?? this.closePopover,
+          togglePopover: this.props.togglePopover,
+          closePopover: this.props.closePopover,
         }
       : {
           visible: this.state.popoverVisible,
@@ -217,20 +216,12 @@ class AdhocMetricPopoverTrigger extends PureComponent<
           adhocMetric={adhocMetric}
           columns={columns}
           savedMetricsOptions={savedMetricsOptions}
-          savedMetric={savedMetric as savedMetricType}
-          datasource={
-            datasource as unknown as {
-              type?: string;
-              id?: number | string;
-              extra?: string;
-            }
-          }
+          savedMetric={savedMetric}
+          datasource={datasource}
           handleDatasetModal={this.handleDatasetModal}
           onResize={this.onPopoverResize}
           onClose={closePopover}
-          onChange={
-            this.onChange as (newMetric: unknown, oldMetric?: unknown) => void
-          }
+          onChange={this.onChange}
           getCurrentTab={this.getCurrentTab}
           getCurrentLabel={this.getCurrentLabel}
           isNewMetric={this.props.isNew}

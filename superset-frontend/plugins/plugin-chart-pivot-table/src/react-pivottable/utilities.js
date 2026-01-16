@@ -18,7 +18,7 @@
  */
 
 import PropTypes from 'prop-types';
-import { t } from '@apache-superset/core/ui';
+import { t } from '@superset-ui/core';
 
 const addSeparators = function (nStr, thousandsSep, decimalSep) {
   const x = String(nStr).split('.');

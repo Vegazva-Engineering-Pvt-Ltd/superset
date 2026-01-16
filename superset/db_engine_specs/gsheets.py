@@ -44,8 +44,7 @@ from superset.utils import json
 
 if TYPE_CHECKING:
     from superset.models.core import Database
-    from superset.sql.parse import Table
-    from superset.superset_typing import OAuth2ClientConfig, OAuth2State
+    from superset.sql_parse import Table
 
 _logger = logging.getLogger()
 
@@ -131,55 +130,25 @@ class GSheetsEngineSpec(ShillelaghEngineSpec):
     oauth2_exception = UnauthenticatedError
 
     @classmethod
-    def get_oauth2_authorization_uri(
+    def get_url_for_impersonation(
         cls,
-        config: "OAuth2ClientConfig",
-        state: "OAuth2State",
-    ) -> str:
-        """
-        Return URI for initial OAuth2 request with Google-specific parameters.
-
-        Google OAuth requires additional parameters for proper token refresh:
-        - access_type=offline: Request a refresh token
-        - include_granted_scopes=false: Don't include previously granted scopes
-        - prompt=consent: Force consent screen to ensure refresh token is returned
-        """
-        from urllib.parse import urlencode, urljoin
-
-        from superset.utils.oauth2 import encode_oauth2_state
-
-        uri = config["authorization_request_uri"]
-        params = {
-            "scope": config["scope"],
-            "response_type": "code",
-            "state": encode_oauth2_state(state),
-            "redirect_uri": config["redirect_uri"],
-            "client_id": config["id"],
-            # Google-specific parameters
-            "access_type": "offline",
-            "include_granted_scopes": "false",
-            "prompt": "consent",
-        }
-        return urljoin(uri, "?" + urlencode(params))
-
-    @classmethod
-    def impersonate_user(
-        cls,
-        database: Database,
-        username: str | None,
-        user_token: str | None,
         url: URL,
-        engine_kwargs: dict[str, Any],
-    ) -> tuple[URL, dict[str, Any]]:
+        impersonate_user: bool,
+        username: str | None,
+        access_token: str | None,
+    ) -> URL:
+        if not impersonate_user:
+            return url
+
         if username is not None:
             user = security_manager.find_user(username=username)
             if user and user.email:
                 url = url.update_query_dict({"subject": user.email})
 
-        if user_token:
-            url = url.update_query_dict({"access_token": user_token})
+        if access_token:
+            url = url.update_query_dict({"access_token": access_token})
 
-        return url, engine_kwargs
+        return url
 
     @classmethod
     def get_extra_table_metadata(
@@ -221,10 +190,8 @@ class GSheetsEngineSpec(ShillelaghEngineSpec):
         """
         Remove `oauth2_client_info` from `encrypted_extra`.
         """
-        ShillelaghEngineSpec.update_params_from_encrypted_extra(database, params)
-
-        if "oauth2_client_info" in params:
-            del params["oauth2_client_info"]
+        if "oauth2_client_info" in params.get("encrypted_extra", {}):
+            del params["encrypted_extra"]["oauth2_client_info"]
 
     @classmethod
     def get_parameters_from_uri(

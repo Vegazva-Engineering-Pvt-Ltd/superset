@@ -16,7 +16,6 @@
 # under the License.
 from __future__ import annotations
 
-import logging
 from enum import Enum
 from typing import Type
 
@@ -108,10 +107,9 @@ def migrate_viz() -> None:
 )
 def upgrade(viz_type: str, ids: tuple[int, ...] | None = None) -> None:
     """Upgrade a viz to the latest version."""
-    setup_logger()
-    if viz_type:
+    if ids is None:
         migrate_by_viz_type(VizType(viz_type))
-    elif ids:
+    else:
         migrate_by_id(ids)
 
 
@@ -135,10 +133,9 @@ def upgrade(viz_type: str, ids: tuple[int, ...] | None = None) -> None:
 )
 def downgrade(viz_type: str, ids: tuple[int, ...] | None = None) -> None:
     """Downgrade a viz to the previous version."""
-    setup_logger()
-    if viz_type:
+    if ids is None:
         migrate_by_viz_type(VizType(viz_type), is_downgrade=True)
-    elif ids:
+    else:
         migrate_by_id(ids, is_downgrade=True)
 
 
@@ -166,7 +163,7 @@ def migrate_by_id(ids: tuple[int, ...], is_downgrade: bool = False) -> None:
     slices = db.session.query(Slice).filter(Slice.id.in_(ids))
     for slc in paginated_update(
         slices,
-        lambda current, total: click.echo(
+        lambda current, total: print(
             f"{('Downgraded' if is_downgrade else 'Upgraded')} {current}/{total} charts"
         ),
     ):
@@ -174,12 +171,3 @@ def migrate_by_id(ids: tuple[int, ...], is_downgrade: bool = False) -> None:
             PREVIOUS_VERSION[slc.viz_type].downgrade_slice(slc)
         elif slc.viz_type in MIGRATIONS:
             MIGRATIONS[slc.viz_type].upgrade_slice(slc)
-
-
-def setup_logger() -> None:
-    """
-    Configure the logger for the CLI commands.
-    """
-    console_handler = logging.StreamHandler()
-    logger = logging.getLogger("alembic")
-    logger.addHandler(console_handler)

@@ -17,27 +17,21 @@
  * under the License.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { t } from '@apache-superset/core';
 import {
   makeApi,
+  styled,
   SupersetApiError,
+  t,
   getExtensionsRegistry,
 } from '@superset-ui/core';
-import { styled, css, Alert } from '@apache-superset/core/ui';
-import {
-  Button,
-  FormItem,
-  InfoTooltip,
-  Input,
-  Modal,
-  Loading,
-  Form,
-  Space,
-} from '@superset-ui/core/components';
+import { InfoTooltipWithTrigger } from '@superset-ui/chart-controls';
+import Modal from 'src/components/Modal';
+import Loading from 'src/components/Loading';
+import Button from 'src/components/Button';
+import { Input } from 'src/components/Input';
 import { useToasts } from 'src/components/MessageToasts/withToasts';
+import { FormItem } from 'src/components/Form';
 import { EmbeddedDashboard } from 'src/dashboard/types';
-import { Typography } from '@superset-ui/core/components/Typography';
-import { ModalTitleWithIcon } from 'src/components/ModalTitleWithIcon';
 
 const extensionsRegistry = getExtensionsRegistry();
 
@@ -64,7 +58,6 @@ export const DashboardEmbedControls = ({ dashboardId, onHide }: Props) => {
   const [loading, setLoading] = useState(false); // whether we are currently doing an async thing
   const [embedded, setEmbedded] = useState<EmbeddedDashboard | null>(null); // the embedded dashboard config
   const [allowedDomains, setAllowedDomains] = useState<string>('');
-  const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
 
   const endpoint = `/api/v1/dashboard/${dashboardId}/embedded`;
   // whether saveable changes have been made to the config
@@ -101,33 +94,35 @@ export const DashboardEmbedControls = ({ dashboardId, onHide }: Props) => {
   }, [endpoint, allowedDomains]);
 
   const disableEmbedded = useCallback(() => {
-    setShowDeactivateConfirm(true);
-  }, []);
-
-  const confirmDeactivate = useCallback(() => {
-    setLoading(true);
-    makeApi<{}>({ method: 'DELETE', endpoint })({})
-      .then(
-        () => {
-          setEmbedded(null);
-          setAllowedDomains('');
-          setShowDeactivateConfirm(false);
-          addInfoToast(t('Embedding deactivated.'));
-          onHide();
-        },
-        err => {
-          console.error(err);
-          addDangerToast(
-            t(
-              'Sorry, something went wrong. Embedding could not be deactivated.',
-            ),
-          );
-        },
-      )
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [endpoint, addInfoToast, addDangerToast, onHide]);
+    Modal.confirm({
+      title: t('Disable embedding?'),
+      content: t('This will remove your current embed configuration.'),
+      okType: 'danger',
+      onOk: () => {
+        setLoading(true);
+        makeApi<{}>({ method: 'DELETE', endpoint })({})
+          .then(
+            () => {
+              setEmbedded(null);
+              setAllowedDomains('');
+              addInfoToast(t('Embedding deactivated.'));
+              onHide();
+            },
+            err => {
+              console.error(err);
+              addDangerToast(
+                t(
+                  'Sorry, something went wrong. Embedding could not be deactivated.',
+                ),
+              );
+            },
+          )
+          .finally(() => {
+            setLoading(false);
+          });
+      },
+    });
+  }, [endpoint]);
 
   useEffect(() => {
     setReady(false);
@@ -187,101 +182,59 @@ export const DashboardEmbedControls = ({ dashboardId, onHide }: Props) => {
       )}
       <p>
         {t('For further instructions, consult the')}{' '}
-        <Typography.Link href={docsUrl} target="_blank" rel="noreferrer">
+        <a href={docsUrl} target="_blank" rel="noreferrer">
           {docsDescription
             ? docsDescription()
             : t('Superset Embedded SDK documentation.')}
-        </Typography.Link>
+        </a>
       </p>
       <h3>{t('Settings')}</h3>
-      <Form layout="vertical">
-        <FormItem
-          name="allowed-domains"
-          label={
-            <span>
-              {t('Allowed Domains (comma separated)')}{' '}
-              <InfoTooltip
-                placement="top"
-                tooltip={t(
-                  'A list of domain names that can embed this dashboard. Leaving this field empty will allow embedding from any domain.',
-                )}
-              />
-            </span>
-          }
-        >
-          <Input
-            id="allowed-domains"
-            value={allowedDomains}
-            placeholder="superset.example.com"
-            onChange={event => setAllowedDomains(event.target.value)}
+      <FormItem>
+        <label htmlFor="allowed-domains">
+          {t('Allowed Domains (comma separated)')}{' '}
+          <InfoTooltipWithTrigger
+            tooltip={t(
+              'A list of domain names that can embed this dashboard. Leaving this field empty will allow embedding from any domain.',
+            )}
           />
-        </FormItem>
-      </Form>
-      {showDeactivateConfirm ? (
-        <Alert
-          closable={false}
-          type="warning"
-          message={t('Disable embedding?')}
-          description={t('This will remove your current embed configuration.')}
-          css={{
-            textAlign: 'left',
-            marginTop: '16px',
-          }}
-          action={
-            <Space>
-              <Button
-                key="cancel"
-                buttonStyle="secondary"
-                onClick={() => setShowDeactivateConfirm(false)}
-              >
-                {t('Cancel')}
-              </Button>
-              <Button
-                key="deactivate"
-                buttonStyle="danger"
-                onClick={confirmDeactivate}
-                loading={loading}
-              >
-                {t('Deactivate')}
-              </Button>
-            </Space>
-          }
+        </label>
+        <Input
+          name="allowed-domains"
+          id="allowed-domains"
+          value={allowedDomains}
+          placeholder="superset.example.com"
+          onChange={event => setAllowedDomains(event.target.value)}
         />
-      ) : (
-        <ButtonRow
-          css={theme => css`
-            margin-top: ${theme.margin}px;
-          `}
-        >
-          {embedded ? (
-            <>
-              <Button
-                onClick={disableEmbedded}
-                buttonStyle="secondary"
-                loading={loading}
-              >
-                {t('Deactivate')}
-              </Button>
-              <Button
-                onClick={enableEmbedded}
-                buttonStyle="primary"
-                disabled={!isDirty}
-                loading={loading}
-              >
-                {t('Save changes')}
-              </Button>
-            </>
-          ) : (
+      </FormItem>
+      <ButtonRow>
+        {embedded ? (
+          <>
+            <Button
+              onClick={disableEmbedded}
+              buttonStyle="secondary"
+              loading={loading}
+            >
+              {t('Deactivate')}
+            </Button>
             <Button
               onClick={enableEmbedded}
               buttonStyle="primary"
+              disabled={!isDirty}
               loading={loading}
             >
-              {t('Enable embedding')}
+              {t('Save changes')}
             </Button>
-          )}
-        </ButtonRow>
-      )}
+          </>
+        ) : (
+          <Button
+            onClick={enableEmbedded}
+            buttonStyle="primary"
+            loading={loading}
+          >
+            {t('Enable embedding')}
+          </Button>
+        )}
+      </ButtonRow>
     </>
   );
 };
@@ -293,13 +246,7 @@ const DashboardEmbedModal = (props: Props) => {
   return DashboardEmbedModalExtension ? (
     <DashboardEmbedModalExtension {...props} />
   ) : (
-    <Modal
-      name={t('Embed')}
-      show={show}
-      onHide={onHide}
-      hideFooter
-      title={<ModalTitleWithIcon title={t('Embed')} />}
-    >
+    <Modal show={show} onHide={onHide} title={t('Embed')} hideFooter>
       <DashboardEmbedControls {...props} />
     </Modal>
   );

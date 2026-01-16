@@ -19,23 +19,23 @@
 
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { isEmpty, isEqual, noop } from 'lodash';
-import { t } from '@apache-superset/core';
+import { isEmpty, isEqual } from 'lodash';
 import {
   BinaryAdhocFilter,
+  css,
   ensureIsArray,
   fetchTimeRange,
   getTimeOffset,
   parseDttmToDate,
   SimpleAdhocFilter,
+  t,
 } from '@superset-ui/core';
-import { css } from '@apache-superset/core/ui';
 import ControlHeader, {
   ControlHeaderProps,
 } from 'src/explore/components/ControlHeader';
 import { RootState } from 'src/views/store';
 import { DEFAULT_DATE_PATTERN } from '@superset-ui/chart-controls';
-import { extendedDayjs } from '@superset-ui/core/utils/dates';
+import { extendedDayjs } from 'src/utils/dates';
 
 const DAYJS_FORMAT = 'YYYY-MM-DD';
 
@@ -61,8 +61,6 @@ const oldChoices = {
 export const ComparisonRangeLabel = ({
   multi = true,
 }: ComparisonRangeLabelProps) => {
-  noop(multi); // This is to avoid unused variable warning, can be removed if not needed
-
   const [labels, setLabels] = useState<string[]>([]);
   const currentTimeRangeFilters = useSelector<RootState, BinaryAdhocFilter[]>(
     state =>
@@ -144,8 +142,7 @@ export const ComparisonRangeLabel = ({
               );
               const startDateDayjs = extendedDayjs(parseDttmToDate(startDate));
               if (
-                startDateDayjs.isBefore(parsedDateDayjs) ||
-                startDateDayjs.isSame(parsedDateDayjs) ||
+                startDateDayjs.isSameOrBefore(parsedDateDayjs) ||
                 !startDate
               ) {
                 const postProcessedShifts = getTimeOffset({
@@ -185,8 +182,8 @@ export const ComparisonRangeLabel = ({
         <>
           <div
             css={theme => css`
-              font-size: ${theme.fontSize}px;
-              color: ${theme.colorText};
+              font-size: ${theme.typography.sizes.m}px;
+              color: ${theme.colors.grayscale.dark1};
             `}
             key={label}
           >

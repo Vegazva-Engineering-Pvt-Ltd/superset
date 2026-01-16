@@ -19,17 +19,18 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { t } from '@apache-superset/core';
-import { styled, useTheme, css } from '@apache-superset/core/ui';
-import { MenuProps } from '@superset-ui/core/components/Menu';
+import { styled, t, useTheme } from '@superset-ui/core';
+import { MenuProps } from 'src/components/Menu';
 import { FilterBarOrientation, RootState } from 'src/dashboard/types';
 import {
   saveFilterBarOrientation,
   saveCrossFiltersSetting,
 } from 'src/dashboard/actions/dashboardInfo';
-import { Icons } from '@superset-ui/core/components/Icons';
-import { Button, Checkbox, Dropdown } from '@superset-ui/core/components';
-import { Space } from '@superset-ui/core/components/Space';
+import Icons from 'src/components/Icons';
+import Checkbox from 'src/components/Checkbox';
+import { Dropdown } from 'src/components/Dropdown';
+import { Button } from 'src/components';
+import { Space } from 'src/components/Space';
 import { clearDataMaskState } from 'src/dataMask/actions';
 import { useFilters } from 'src/dashboard/components/nativeFilters/FilterBar/state';
 import { useFilterConfigModal } from 'src/dashboard/components/nativeFilters/FilterBar/FilterConfigurationLink/useFilterConfigModal';
@@ -44,21 +45,31 @@ const StyledMenuLabel = styled.span`
   justify-content: space-between;
 
   .enable-cross-filters-text {
-    padding-left: ${({ theme }) => `${theme.sizeUnit * 2}px`};
+    padding-left: ${({ theme }) => `${theme.gridUnit * 2}px`};
   }
+`;
+
+const StyledCheckbox = styled(Checkbox)`
+  ${({ theme }) => `
+  &,
+  svg {
+    display: inline-block;
+    width: ${theme.gridUnit * 4}px;
+    height: ${theme.gridUnit * 4}px;
+  }
+`}
 `;
 
 const CROSS_FILTERS_MENU_KEY = 'cross-filters-menu-key';
 const CROSS_FILTERS_SCOPING_MENU_KEY = 'cross-filters-scoping-menu-key';
 const ADD_EDIT_FILTERS_MENU_KEY = 'add-edit-filters-menu-key';
-const CHART_CUSTOMIZATION_MENU_KEY = 'chart-customization-menu-key';
 
 const isOrientation = (o: SelectedKey): o is FilterBarOrientation =>
   o === FilterBarOrientation.Vertical || o === FilterBarOrientation.Horizontal;
 
 const FilterBarSettings = () => {
-  const theme = useTheme();
   const dispatch = useDispatch();
+  const theme = useTheme();
   const isCrossFiltersEnabled = useSelector<RootState, boolean>(
     ({ dashboardInfo }) => dashboardInfo.crossFiltersEnabled,
   );
@@ -136,8 +147,6 @@ const FilterBarSettings = () => {
         openScopingModal();
       } else if (selectedKey === ADD_EDIT_FILTERS_MENU_KEY) {
         openFilterConfigModal();
-      } else if (selectedKey === CHART_CUSTOMIZATION_MENU_KEY) {
-        openFilterConfigModal();
       }
     },
     [
@@ -151,13 +160,14 @@ const FilterBarSettings = () => {
   const crossFiltersMenuItem = useMemo(
     () => (
       <StyledMenuLabel>
-        <Checkbox
-          name="enable-cross-filters"
+        <StyledCheckbox
+          className="enable-cross-filters"
           checked={crossFiltersEnabled}
-          onChange={e => setCrossFiltersEnabled(e.target.checked)}
-        >
+          onChange={checked => setCrossFiltersEnabled(checked || false)}
+        />{' '}
+        <span className="enable-cross-filters-text">
           {t('Enable cross-filtering')}
-        </Checkbox>
+        </span>
       </StyledMenuLabel>
     ),
     [crossFiltersEnabled],
@@ -171,7 +181,7 @@ const FilterBarSettings = () => {
         key: ADD_EDIT_FILTERS_MENU_KEY,
         label: (
           <FilterConfigurationLink>
-            {t('Filters and customizations')}
+            {t('Add or edit filters')}
           </FilterConfigurationLink>
         ),
       });
@@ -194,7 +204,6 @@ const FilterBarSettings = () => {
       items.push({
         key: 'placement',
         label: t('Orientation of filter bar'),
-        className: 'filter-bar-orientation-submenu',
         children: [
           {
             key: FilterBarOrientation.Vertical,
@@ -202,13 +211,7 @@ const FilterBarSettings = () => {
               <Space>
                 {t('Vertical (Left)')}
                 {selectedFilterBarOrientation ===
-                  FilterBarOrientation.Vertical && (
-                  <Icons.CheckOutlined
-                    iconColor={theme.colorPrimary}
-                    iconSize="m"
-                    aria-label="check"
-                  />
-                )}
+                  FilterBarOrientation.Vertical && <Icons.Check />}
               </Space>
             ),
           },
@@ -218,19 +221,12 @@ const FilterBarSettings = () => {
               <Space>
                 {t('Horizontal (Top)')}
                 {selectedFilterBarOrientation ===
-                  FilterBarOrientation.Horizontal && (
-                  <Icons.CheckOutlined
-                    iconSize="m"
-                    css={css`
-                      vertical-align: middle;
-                    `}
-                    aria-label="check"
-                  />
-                )}
+                  FilterBarOrientation.Horizontal && <Icons.Check />}
               </Space>
             ),
           },
         ],
+        ...{ 'data-test': 'dropdown-selectable-icon-submenu' },
       });
     }
     return items;
@@ -242,7 +238,7 @@ const FilterBarSettings = () => {
     filterValues,
   ]);
 
-  if (!menuItems.length || !canEdit) {
+  if (!menuItems.length) {
     return null;
   }
 
@@ -255,28 +251,11 @@ const FilterBarSettings = () => {
           selectedKeys: [selectedFilterBarOrientation],
         }}
         trigger={['click']}
-        popupRender={menu => (
-          <div
-            css={css`
-              .filter-bar-orientation-submenu.ant-dropdown-menu-submenu-selected
-                > .ant-dropdown-menu-submenu-title {
-                color: inherit;
-              }
-            `}
-          >
-            {menu}
-          </div>
-        )}
       >
-        <Button
-          buttonStyle="link"
-          css={css`
-            padding: 0;
-          `}
-        >
-          <Icons.SettingOutlined
-            iconSize="xl"
+        <Button type="link">
+          <Icons.Gear
             name="gear"
+            iconColor={theme.colors.grayscale.base}
             data-test="filterbar-orientation-icon"
           />
         </Button>

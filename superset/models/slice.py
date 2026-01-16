@@ -37,8 +37,6 @@ from sqlalchemy import (
 from sqlalchemy.engine.base import Connection
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm.mapper import Mapper
-from sqlalchemy.sql.elements import BinaryExpression
-from superset_core.api.models import Chart as CoreChart
 
 from superset import db, is_feature_enabled, security_manager
 from superset.legacy import update_time_range
@@ -66,7 +64,7 @@ logger = logging.getLogger(__name__)
 
 
 class Slice(  # pylint: disable=too-many-public-methods
-    CoreChart, AuditMixinNullable, ImportExportMixin
+    Model, AuditMixinNullable, ImportExportMixin
 ):
     """A slice is essentially a report or a view on data"""
 
@@ -214,7 +212,7 @@ class Slice(  # pylint: disable=too-many-public-methods
 
     @property
     def description_markeddown(self) -> str:
-        return utils.markdown(self.description or "")
+        return utils.markdown(self.description)
 
     @property
     def data(self) -> dict[str, Any]:
@@ -363,17 +361,9 @@ class Slice(  # pylint: disable=too-many-public-methods
         return self.query_context_factory
 
     @classmethod
-    def get(cls, id_or_uuid: str) -> Slice:
-        qry = db.session.query(Slice).filter(id_or_uuid_filter(id_or_uuid))
+    def get(cls, id_: int) -> Slice:
+        qry = db.session.query(Slice).filter_by(id=id_)
         return qry.one_or_none()
-
-
-def id_or_uuid_filter(id_or_uuid: str | int) -> BinaryExpression:
-    if isinstance(id_or_uuid, int):
-        return Slice.id == id_or_uuid
-    if id_or_uuid.isdigit():
-        return Slice.id == int(id_or_uuid)
-    return Slice.uuid == id_or_uuid
 
 
 def set_related_perm(_mapper: Mapper, _connection: Connection, target: Slice) -> None:

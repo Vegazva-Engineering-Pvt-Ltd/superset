@@ -17,7 +17,6 @@
  * under the License.
  */
 import memoizeOne from 'memoize-one';
-import { t } from '@apache-superset/core';
 import {
   ComparisonType,
   CurrencyFormatter,
@@ -25,24 +24,25 @@ import {
   DataRecord,
   ensureIsArray,
   extractTimegrain,
+  GenericDataType,
   getMetricLabel,
   getNumberFormatter,
   getTimeFormatter,
   getTimeFormatterForGranularity,
   NumberFormats,
   QueryMode,
+  t,
   SMART_DATE_ID,
   TimeFormats,
   TimeFormatter,
 } from '@superset-ui/core';
-import { GenericDataType } from '@apache-superset/core/api/core';
 import {
   ColorFormatters,
   ConditionalFormattingConfig,
   getColorFormatters,
 } from '@superset-ui/chart-controls';
 
-import { isEmpty, merge } from 'lodash';
+import { isEmpty } from 'lodash';
 import isEqualColumns from './utils/isEqualColumns';
 import DateWithFormatter from './utils/DateWithFormatter';
 import {
@@ -89,15 +89,6 @@ const processDataRecords = memoizeOne(function processDataRecords(
   }
   return data;
 });
-
-// Create a map to store cached values per slice
-const sliceCache = new Map<
-  number,
-  {
-    cachedServerLength: number;
-    passedColumns?: DataColumnMeta[];
-  }
->();
 
 const calculateDifferences = (
   originalValue: number,
@@ -276,7 +267,7 @@ const processColumns = memoizeOne(function processColumns(
         // percent metrics have a default format
         formatter = getNumberFormatter(numberFormat || PERCENT_3_POINT);
       } else if (isMetric || (isNumber && (numberFormat || currency))) {
-        formatter = currency?.symbol
+        formatter = currency
           ? new CurrencyFormatter({
               d3Format: numberFormat,
               currency,
@@ -356,7 +347,6 @@ const processComparisonColumns = (
       } = props;
       const savedFormat = columnFormats?.[col.key];
       const savedCurrency = currencyFormats?.[col.key];
-      const originalLabel = col.label;
       if (
         (col.isMetric || col.isPercentMetric) &&
         !col.key.includes(comparisonSuffix) &&
@@ -365,7 +355,6 @@ const processComparisonColumns = (
         return [
           {
             ...col,
-            originalLabel,
             label: t('Main'),
             key: `${t('Main')} ${col.key}`,
             config: getComparisonColConfig(t('Main'), col.key, columnConfig),
@@ -379,7 +368,6 @@ const processComparisonColumns = (
           },
           {
             ...col,
-            originalLabel,
             label: `#`,
             key: `# ${col.key}`,
             config: getComparisonColConfig(`#`, col.key, columnConfig),
@@ -393,7 +381,6 @@ const processComparisonColumns = (
           },
           {
             ...col,
-            originalLabel,
             label: `△`,
             key: `△ ${col.key}`,
             config: getComparisonColConfig(`△`, col.key, columnConfig),
@@ -407,7 +394,6 @@ const processComparisonColumns = (
           },
           {
             ...col,
-            originalLabel,
             label: `%`,
             key: `% ${col.key}`,
             config: getComparisonColConfig(`%`, col.key, columnConfig),
@@ -459,7 +445,7 @@ const transformProps = (
   const {
     height,
     width,
-    rawFormData: originalFormData,
+    rawFormData: formData,
     queriesData = [],
     filterState,
     ownState: serverPaginationData,
@@ -469,14 +455,7 @@ const transformProps = (
       onContextMenu,
     },
     emitCrossFilters,
-    theme,
   } = chartProps;
-
-  const formData = merge(
-    {},
-    originalFormData,
-    originalFormData.extra_form_data,
-  );
 
   const {
     align_pn: alignPositiveNegative = true,
@@ -496,7 +475,6 @@ const transformProps = (
     comparison_color_enabled: comparisonColorEnabled = false,
     comparison_color_scheme: comparisonColorScheme = ColorSchemeEnum.Green,
     comparison_type,
-    slice_id,
   } = formData;
   const isUsingTimeComparison =
     !isEmpty(time_compare) &&
@@ -683,7 +661,7 @@ const transformProps = (
   const basicColorFormatters =
     comparisonColorEnabled && getBasicColorFormatter(baseQuery?.data, columns);
   const columnColorFormatters =
-    getColorFormatters(conditionalFormatting, passedData, theme) ??
+    getColorFormatters(conditionalFormatting, passedData) ??
     defaultColorFormatters;
 
   const basicColorColumnFormatters = getBasicColorFormatterForColumn(
@@ -692,26 +670,6 @@ const transformProps = (
     conditionalFormatting,
   );
 
-  // Get cached values for this slice
-  const cachedValues = sliceCache.get(slice_id);
-  let hasServerPageLengthChanged = false;
-
-  if (
-    cachedValues?.cachedServerLength !== undefined &&
-    cachedValues.cachedServerLength !== serverPageLength
-  ) {
-    hasServerPageLengthChanged = true;
-  }
-
-  // Update cache with new values
-  sliceCache.set(slice_id, {
-    cachedServerLength: serverPageLength,
-    passedColumns:
-      Array.isArray(passedColumns) && passedColumns?.length > 0
-        ? passedColumns
-        : cachedValues?.passedColumns,
-  });
-
   const startDateOffset = chartProps.rawFormData?.start_date_offset;
   return {
     height,
@@ -719,10 +677,7 @@ const transformProps = (
     isRawRecords: queryMode === QueryMode.Raw,
     data: passedData,
     totals,
-    columns:
-      Array.isArray(passedColumns) && passedColumns?.length > 0
-        ? passedColumns
-        : cachedValues?.passedColumns || [],
+    columns: passedColumns,
     serverPagination,
     metrics,
     percentMetrics,
@@ -737,9 +692,7 @@ const transformProps = (
     includeSearch,
     rowCount,
     pageSize: serverPagination
-      ? serverPaginationData?.pageSize
-        ? serverPaginationData?.pageSize
-        : serverPageLength
+      ? serverPageLength
       : getPageSize(pageLength, data.length, columns.length),
     filters: filterState.filters,
     emitCrossFilters,
@@ -753,9 +706,6 @@ const transformProps = (
     basicColorFormatters,
     startDateOffset,
     basicColorColumnFormatters,
-    hasServerPageLengthChanged,
-    serverPageLength,
-    slice_id,
   };
 };
 

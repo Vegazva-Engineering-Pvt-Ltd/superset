@@ -17,7 +17,7 @@
  * under the License.
  */
 
-import { t } from '@apache-superset/core';
+import { t } from '@superset-ui/core';
 
 export const TOTAL_MARK = t('Total');
 export const ASSIST_MARK = t('Assist');

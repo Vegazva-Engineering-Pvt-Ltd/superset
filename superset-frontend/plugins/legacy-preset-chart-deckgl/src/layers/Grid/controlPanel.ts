@@ -20,8 +20,7 @@ import {
   ControlPanelConfig,
   getStandardizedControls,
 } from '@superset-ui/chart-controls';
-import { t } from '@apache-superset/core';
-import { validateNonEmpty } from '@superset-ui/core';
+import { t, validateNonEmpty } from '@superset-ui/core';
 import {
   filterNulls,
   autozoom,
@@ -34,12 +33,7 @@ import {
   viewport,
   spatial,
   mapboxStyle,
-  tooltipContents,
-  tooltipTemplate,
-  legendPosition,
-  generateDeckGLColorSchemeControls,
 } from '../../utilities/Shared_DeckGL';
-import { COLOR_SCHEME_TYPES } from '../../utilities/utils';
 
 const config: ControlPanelConfig = {
   controlPanelSections: [
@@ -52,8 +46,6 @@ const config: ControlPanelConfig = {
         ['row_limit'],
         [filterNulls],
         ['adhoc_filters'],
-        [tooltipContents],
-        [tooltipTemplate],
       ],
     },
     {
@@ -61,11 +53,7 @@ const config: ControlPanelConfig = {
       controlSetRows: [
         [mapboxStyle],
         [viewport],
-        ...generateDeckGLColorSchemeControls({
-          defaultSchemeType: COLOR_SCHEME_TYPES.categorical_palette,
-          disableCategoricalColumn: true,
-        }),
-        [legendPosition],
+        ['color_scheme'],
         [autozoom],
         [gridSize],
         [extruded],

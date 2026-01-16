@@ -16,8 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { t } from '@apache-superset/core';
-import { AnnotationType, Behavior } from '@superset-ui/core';
+import { AnnotationType, Behavior, t } from '@superset-ui/core';
 import {
   EchartsTimeseriesChartProps,
   EchartsTimeseriesFormData,
@@ -27,9 +26,7 @@ import buildQuery from '../../buildQuery';
 import controlPanel from './controlPanel';
 import transformProps from '../../transformProps';
 import thumbnail from './images/thumbnail.png';
-import thumbnailDark from './images/thumbnail-dark.png';
 import example1 from './images/SmoothLine1.png';
-import example1Dark from './images/SmoothLine1-dark.png';
 import { EchartsChartPlugin } from '../../../types';
 
 const smoothTransformProps = (chartProps: EchartsTimeseriesChartProps) =>
@@ -61,7 +58,7 @@ export default class EchartsTimeseriesSmoothLineChartPlugin extends EchartsChart
         description: t(
           'Smooth-line is a variation of the line chart. Without angles and hard edges, Smooth-line sometimes looks smarter and more professional.',
         ),
-        exampleGallery: [{ url: example1, urlDark: example1Dark }],
+        exampleGallery: [{ url: example1 }],
         supportedAnnotationTypes: [
           AnnotationType.Event,
           AnnotationType.Formula,
@@ -78,7 +75,6 @@ export default class EchartsTimeseriesSmoothLineChartPlugin extends EchartsChart
           t('Transformable'),
         ],
         thumbnail,
-        thumbnailDark,
       },
       transformProps: smoothTransformProps,
     });

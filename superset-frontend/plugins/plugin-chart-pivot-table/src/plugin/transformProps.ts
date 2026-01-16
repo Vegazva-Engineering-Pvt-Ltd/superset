@@ -20,13 +20,13 @@ import {
   ChartProps,
   DataRecord,
   extractTimegrain,
+  GenericDataType,
   getTimeFormatter,
   getTimeFormatterForGranularity,
   QueryFormData,
   SMART_DATE_ID,
   TimeFormats,
 } from '@superset-ui/core';
-import { GenericDataType } from '@apache-superset/core/api/core';
 import { getColorFormatters } from '@superset-ui/chart-controls';
 import { DateFormatter } from '../types';
 
@@ -81,7 +81,6 @@ export default function transformProps(chartProps: ChartProps<QueryFormData>) {
     filterState,
     datasource: { verboseMap = {}, columnFormats = {}, currencyFormats = {} },
     emitCrossFilters,
-    theme,
   } = chartProps;
   const { data, colnames, coltypes } = queriesData[0];
   const {
@@ -142,11 +141,7 @@ export default function transformProps(chartProps: ChartProps<QueryFormData>) {
       },
       {},
     );
-  const metricColorFormatters = getColorFormatters(
-    conditionalFormatting,
-    data,
-    theme,
-  );
+  const metricColorFormatters = getColorFormatters(conditionalFormatting, data);
 
   return {
     width,

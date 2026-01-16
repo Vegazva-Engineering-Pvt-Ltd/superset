@@ -18,19 +18,8 @@
  */
 import { RefObject, ReactElement } from 'react';
 
-import {
-  DataMask,
-  DataMaskStateWithId,
-  Filter,
-  ChartCustomization,
-} from '@superset-ui/core';
+import { DataMask, DataMaskStateWithId, Filter } from '@superset-ui/core';
 import { FilterBarOrientation } from 'src/dashboard/types';
-
-export type FilterElement = Filter | ChartCustomization;
-
-export type FilterElementWithDataMask = FilterElement & {
-  dataMask?: DataMask;
-};
 
 export interface BaseFilterProps {
   orientation?: FilterBarOrientation;
@@ -44,15 +33,15 @@ export interface FilterDividerProps extends BaseFilterProps {
 
 export interface FilterControlProps extends BaseFilterProps {
   dataMaskSelected?: DataMaskStateWithId;
-  filter: FilterElementWithDataMask;
+  filter: Filter & {
+    dataMask?: DataMask;
+  };
   icon?: ReactElement;
   focusedFilterId?: string;
-  onFilterSelectionChange: (filter: FilterElement, dataMask: DataMask) => void;
+  onFilterSelectionChange: (filter: Filter, dataMask: DataMask) => void;
   inView?: boolean;
   showOverflow?: boolean;
   parentRef?: RefObject<any>;
   setFilterActive?: (isActive: boolean) => void;
   validateStatus?: string;
-  clearAllTrigger?: boolean;
-  onClearAllComplete?: () => void;
 }

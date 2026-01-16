@@ -18,8 +18,9 @@
  */
 
 import fetchMock from 'fetch-mock';
-import { waitFor, render, screen, within } from 'spec/helpers/testing-library';
+import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { render, screen, within } from 'spec/helpers/testing-library';
 import { DashboardInfo, FilterBarOrientation } from 'src/dashboard/types';
 import * as mockedMessageActions from 'src/components/MessageToasts/actions';
 import FilterBarSettings from '.';
@@ -76,14 +77,14 @@ beforeEach(() => {
 
 test('Dropdown trigger renders', async () => {
   await setup();
-  expect(screen.getByLabelText('setting')).toBeVisible();
+  expect(screen.getByLabelText('gear')).toBeVisible();
 });
 
 test('Dropdown trigger renders with dashboard edit permissions', async () => {
   await setup({
     dash_edit_perm: true,
   });
-  expect(screen.getByRole('img', { name: 'setting' })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'gear' })).toBeInTheDocument();
 });
 
 test('Dropdown trigger does not render without dashboard edit permissions', async () => {
@@ -91,73 +92,50 @@ test('Dropdown trigger does not render without dashboard edit permissions', asyn
     dash_edit_perm: false,
   });
 
-  expect(
-    screen.queryByRole('img', { name: 'setting' }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('img', { name: 'gear' })).not.toBeInTheDocument();
 });
 
 test('Popover shows cross-filtering option on by default', async () => {
   await setup();
-  const settingsButton = screen.getByRole('button', {
-    name: 'setting',
-  });
-  userEvent.click(settingsButton);
+  userEvent.click(screen.getByLabelText('gear'));
   expect(screen.getByText('Enable cross-filtering')).toBeInTheDocument();
   expect(screen.getByRole('checkbox')).toBeChecked();
 });
 
 test('Can enable/disable cross-filtering', async () => {
   fetchMock.put('glob:*/api/v1/dashboard/1', {
-    result: {
-      json_metadata: JSON.stringify({
-        ...initialState.dashboardInfo.metadata,
-        cross_filters_enabled: false,
-      }),
-    },
+    result: {},
   });
   await setup();
-  const settingsButton = screen.getByRole('button', {
-    name: 'setting',
-  });
-  userEvent.click(settingsButton);
+  userEvent.click(screen.getByLabelText('gear'));
   const initialCheckbox = screen.getByRole('checkbox');
   expect(initialCheckbox).toBeChecked();
 
   userEvent.click(initialCheckbox);
 
-  userEvent.click(screen.getByLabelText('setting'));
+  userEvent.click(screen.getByLabelText('gear'));
   expect(screen.getByRole('checkbox')).not.toBeChecked();
 });
 
 test('Popover opens with "Vertical" selected', async () => {
   await setup();
-  const settingsButton = screen.getByRole('button', {
-    name: 'setting',
-  });
-  userEvent.click(settingsButton);
+  userEvent.click(screen.getByLabelText('gear'));
   userEvent.hover(screen.getByText('Orientation of filter bar'));
   expect(await screen.findByText('Vertical (Left)')).toBeInTheDocument();
   expect(screen.getByText('Horizontal (Top)')).toBeInTheDocument();
-
-  const verticalItem = screen.getByText('Vertical (Left)');
   expect(
-    within(verticalItem.closest('li')!).getByLabelText('check'),
+    within(screen.getAllByRole('menuitem')[4]).getByLabelText('check'),
   ).toBeInTheDocument();
 });
 
 test('Popover opens with "Horizontal" selected', async () => {
   await setup({ filterBarOrientation: FilterBarOrientation.Horizontal });
-  const settingsButton = screen.getByRole('button', {
-    name: 'setting',
-  });
-  userEvent.click(settingsButton);
+  userEvent.click(screen.getByLabelText('gear'));
   userEvent.hover(screen.getByText('Orientation of filter bar'));
   expect(await screen.findByText('Vertical (Left)')).toBeInTheDocument();
   expect(screen.getByText('Horizontal (Top)')).toBeInTheDocument();
-
-  const horizontalItem = screen.getByText('Horizontal (Top)');
   expect(
-    within(horizontalItem.closest('li')!).getByLabelText('check'),
+    within(screen.getAllByRole('menuitem')[5]).getByLabelText('check'),
   ).toBeInTheDocument();
 });
 
@@ -172,11 +150,7 @@ test('On selection change, send request and update checked value', async () => {
   });
 
   await setup();
-
-  const settingsButton = screen.getByRole('button', {
-    name: 'setting',
-  });
-  userEvent.click(settingsButton);
+  userEvent.click(screen.getByLabelText('gear'));
   userEvent.hover(screen.getByText('Orientation of filter bar'));
 
   const verticalItem = await screen.findByText('Vertical (Left)');
@@ -186,7 +160,7 @@ test('On selection change, send request and update checked value', async () => {
 
   userEvent.click(screen.getByText('Horizontal (Top)'));
 
-  userEvent.click(settingsButton);
+  userEvent.click(screen.getByLabelText('gear'));
   userEvent.hover(screen.getByText('Orientation of filter bar'));
 
   const horizontalItem = await screen.findByText('Horizontal (Top)');
@@ -206,7 +180,7 @@ test('On selection change, send request and update checked value', async () => {
   );
 
   await waitFor(() => {
-    userEvent.click(screen.getByRole('button', { name: 'setting' }));
+    userEvent.click(screen.getByLabelText('gear'));
     userEvent.hover(screen.getByText('Orientation of filter bar'));
     const updatedHorizontalItem = screen.getByText('Horizontal (Top)');
     expect(
@@ -219,17 +193,13 @@ test('On selection change, send request and update checked value', async () => {
 });
 
 test('On failed request, restore previous selection', async () => {
-  fetchMock.put(
-    'glob:*/api/v1/dashboard/1',
-    () => new Response('', { status: 400, statusText: 'Bad Request' }),
-  );
+  fetchMock.put('glob:*/api/v1/dashboard/1', 400);
 
   const dangerToastSpy = jest.spyOn(mockedMessageActions, 'addDangerToast');
 
   await setup();
-  const SettingsIcon = screen.getByRole('img', { name: /setting/i });
-
-  userEvent.click(SettingsIcon);
+  const gearIcon = await screen.findByLabelText('gear');
+  userEvent.click(gearIcon);
 
   const orientationMenu = await screen.findByText('Orientation of filter bar');
   userEvent.hover(orientationMenu);
@@ -252,12 +222,12 @@ test('On failed request, restore previous selection', async () => {
   // Verify error toast
   await waitFor(() => {
     expect(dangerToastSpy).toHaveBeenCalledWith(
-      'Sorry, there was an error saving this dashboard: Bad Request',
+      'Sorry, there was an error saving this dashboard: Unknown Error',
     );
   });
 
   // Reopen menu and verify selection rolled back
-  userEvent.click(SettingsIcon);
+  userEvent.click(gearIcon);
   userEvent.hover(orientationMenu);
 
   // Wait for menu items and verify state

@@ -17,11 +17,9 @@
  * under the License.
  */
 import { ReactNode } from 'react';
-import { t } from '@apache-superset/core';
-import { ErrorSource, SupersetError } from '@superset-ui/core';
-import { Typography } from '@superset-ui/core/components';
-import { getErrorMessageComponentRegistry } from './getErrorMessageComponentRegistry';
-import { ErrorAlert } from './ErrorAlert';
+import { ErrorSource, t, SupersetError } from '@superset-ui/core';
+import getErrorMessageComponentRegistry from './getErrorMessageComponentRegistry';
+import ErrorAlert from './ErrorAlert';
 
 const DEFAULT_TITLE = t('Unexpected error');
 
@@ -40,7 +38,7 @@ type Props = {
   compact?: boolean;
 };
 
-export function ErrorMessageWithStackTrace({
+export default function ErrorMessageWithStackTrace({
   title = DEFAULT_TITLE,
   error,
   subtitle,
@@ -55,8 +53,7 @@ export function ErrorMessageWithStackTrace({
   // Check if a custom error message component was registered for this message
   if (error) {
     const ErrorMessageComponent = getErrorMessageComponentRegistry().get(
-      // @ts-ignore: plan to modify this part so that all errors in Superset 6.0 are standardized as Superset API error types
-      error.errorType ?? error.error_type,
+      error.error_type,
     );
     if (ErrorMessageComponent) {
       return (
@@ -78,13 +75,9 @@ export function ErrorMessageWithStackTrace({
     (link || stackTrace ? (
       <>
         {link && (
-          <Typography.Link
-            href={link}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href={link} target="_blank" rel="noopener noreferrer">
             {t('Request Access')}
-          </Typography.Link>
+          </a>
         )}
         <br />
         {stackTrace && <pre>{stackTrace}</pre>}

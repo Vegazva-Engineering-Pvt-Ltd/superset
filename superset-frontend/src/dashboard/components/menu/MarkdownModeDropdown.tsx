@@ -17,11 +17,11 @@
  * under the License.
  */
 import { PureComponent } from 'react';
-import { t } from '@apache-superset/core';
+import { t } from '@superset-ui/core';
 
 import PopoverDropdown, {
   OnChangeHandler,
-} from '@superset-ui/core/components/PopoverDropdown';
+} from 'src/components/PopoverDropdown';
 
 interface MarkdownModeDropdownProps {
   id: string;

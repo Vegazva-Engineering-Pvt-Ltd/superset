@@ -18,7 +18,7 @@
  */
 
 import { Global } from '@emotion/react';
-import { css } from '@apache-superset/core/ui';
+import { css } from '@superset-ui/core';
 
 export const SqlLabGlobalStyles = () => (
   <Global
@@ -26,7 +26,7 @@ export const SqlLabGlobalStyles = () => (
       body {
         min-height: max(
           100vh,
-          ${theme.sizeUnit * 125}px
+          ${theme.gridUnit * 125}px
         ); // Set a min height so the gutter is always visible when resizing
         overflow: hidden;
       }

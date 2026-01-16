@@ -24,7 +24,6 @@ import {
 } from 'spec/helpers/testing-library';
 import Option from 'src/explore/components/controls/DndColumnSelectControl/Option';
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
 describe('Option', () => {
   beforeAll(() => {
     jest.setTimeout(30000);
@@ -43,10 +42,10 @@ describe('Option', () => {
     );
     expect(container).toBeInTheDocument();
     expect(
-      await screen.findByRole('img', { name: 'close' }),
+      await screen.findByRole('img', { name: 'x-small' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('img', { name: 'right' }),
+      screen.queryByRole('img', { name: 'caret-right' }),
     ).not.toBeInTheDocument();
     unmount();
   });
@@ -58,10 +57,10 @@ describe('Option', () => {
       </Option>,
     );
     expect(
-      await screen.findByRole('img', { name: 'close' }),
+      await screen.findByRole('img', { name: 'x-small' }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByRole('img', { name: 'right' }),
+      await screen.findByRole('img', { name: 'caret-right' }),
     ).toBeInTheDocument();
     unmount();
   });
@@ -85,7 +84,7 @@ describe('Option', () => {
         Option
       </Option>,
     );
-    userEvent.click(await screen.findByRole('img', { name: 'close' }));
+    userEvent.click(await screen.findByRole('img', { name: 'x-small' }));
     expect(clickClose).toHaveBeenCalled();
     unmount();
   });

@@ -25,17 +25,18 @@ import {
 } from 'react';
 import rison from 'rison';
 
-import { t } from '@apache-superset/core';
 import {
   FeatureFlag,
   JsonResponse,
   SupersetClient,
   isFeatureEnabled,
+  styled,
+  t,
+  useTheme,
 } from '@superset-ui/core';
-import { styled, useTheme } from '@apache-superset/core/ui';
-import { Icons } from '@superset-ui/core/components/Icons';
-import { Input, Select } from '@superset-ui/core/components';
-import RefreshLabel from '@superset-ui/core/components/RefreshLabel';
+import { Select } from 'src/components';
+import Icons from 'src/components/Icons';
+import RefreshLabel from 'src/components/RefreshLabel';
 import {
   NotificationMethodOption,
   NotificationSetting,
@@ -45,7 +46,7 @@ import { StyledInputContainer } from '../AlertReportModal';
 
 const StyledNotificationMethod = styled.div`
   ${({ theme }) => `
-    margin-bottom: ${theme.sizeUnit * 3}px;
+    margin-bottom: ${theme.gridUnit * 3}px;
 
     .input-container {
       textarea {
@@ -54,50 +55,51 @@ const StyledNotificationMethod = styled.div`
 
       &.error {
         input {
-          border-color: ${theme.colorError};
+          border-color: ${theme.colors.error.base};
         }
       }
 
       .helper {
-        margin-top: ${theme.sizeUnit * 2}px;
-        font-size: ${theme.fontSizeSM}px;
-        color: ${theme.colorTextSecondary};
+        margin-top: ${theme.gridUnit * 2}px;
+        font-size: ${theme.typography.sizes.s}px;
+        color: ${theme.colors.grayscale.base};
       }
     }
 
     .inline-container {
-      margin-bottom: ${theme.sizeUnit * 2}px;
+      margin-bottom: ${theme.gridUnit * 2}px;
 
       > div {
         margin: 0px;
       }
 
       .delete-button {
-        margin-left: ${theme.sizeUnit * 2}px;
-        padding-top: ${theme.sizeUnit}px;
+        margin-left: ${theme.gridUnit * 2}px;
+        padding-top: ${theme.gridUnit}px;
       }
       .anticon {
-        margin-left: ${theme.sizeUnit}px;
+        margin-left: ${theme.gridUnit}px;
       }
     }
 
     .ghost-button {
-      color: ${theme.colorPrimaryText};
+      color: ${theme.colors.primary.dark1};
       display: inline-flex;
       align-items: center;
-      font-size: ${theme.fontSizeSM}px;
+      font-size: ${theme.typography.sizes.s}px;
       cursor: pointer;
+      margin-top: ${theme.gridUnit}px;
 
       .icon {
-        width: ${theme.sizeUnit * 3}px;
-        height: ${theme.sizeUnit * 3}px;
-        font-size: ${theme.fontSizeSM}px;
-        margin-right: ${theme.sizeUnit}px;
+        width: ${theme.gridUnit * 3}px;
+        height: ${theme.gridUnit * 3}px;
+        font-size: ${theme.typography.sizes.s}px;
+        margin-right: ${theme.gridUnit}px;
       }
     }
 
     .ghost-button + .ghost-button {
-      margin-left: ${theme.sizeUnit * 4}px;
+      margin-left: ${theme.gridUnit * 4}px;
     }
 
     .ghost-button:first-child[style*='none'] + .ghost-button {
@@ -338,8 +340,6 @@ export const NotificationMethod: FunctionComponent<NotificationMethodProps> = ({
             ((!isFeatureEnabled(FeatureFlag.AlertReportSlackV2) ||
               useSlackV1) &&
               method === NotificationMethodOption.Slack) ||
-            (isFeatureEnabled(FeatureFlag.AlertReportWebhook) &&
-              method === NotificationMethodOption.Webhook) ||
             method === NotificationMethodOption.Email,
         )
         .map(method => ({
@@ -356,9 +356,7 @@ export const NotificationMethod: FunctionComponent<NotificationMethodProps> = ({
     return null;
   }
 
-  const onRecipientsChange = (
-    event: ChangeEvent<HTMLTextAreaElement | HTMLInputElement>,
-  ) => {
+  const onRecipientsChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     const { target } = event;
 
     setRecipientValue(target.value);
@@ -472,7 +470,7 @@ export const NotificationMethod: FunctionComponent<NotificationMethodProps> = ({
                 className="delete-button"
                 onClick={() => onRemove(index)}
               >
-                <Icons.DeleteOutlined iconSize="l" />
+                <Icons.Trash iconColor={theme.colors.grayscale.base} />
               </span>
             ) : null}
           </div>
@@ -480,15 +478,15 @@ export const NotificationMethod: FunctionComponent<NotificationMethodProps> = ({
       </div>
       {method !== undefined ? (
         <>
-          {method === NotificationMethodOption.Email ? (
-            <div className="inline-container">
-              <StyledInputContainer>
+          <div className="inline-container">
+            <StyledInputContainer>
+              {method === NotificationMethodOption.Email ? (
                 <>
                   <div className="control-label">
                     {TRANSLATIONS.EMAIL_SUBJECT_NAME}
                   </div>
                   <div className={`input-container ${error ? 'error' : ''}`}>
-                    <Input
+                    <input
                       type="text"
                       name="email_subject"
                       value={email_subject}
@@ -499,95 +497,74 @@ export const NotificationMethod: FunctionComponent<NotificationMethodProps> = ({
                   {error && (
                     <div
                       style={{
-                        color: theme.colorError,
-                        fontSize: theme.sizeUnit * 3,
+                        color: theme.colors.error.base,
+                        fontSize: theme.gridUnit * 3,
                       }}
                     >
                       {TRANSLATIONS.EMAIL_SUBJECT_ERROR_TEXT}
                     </div>
                   )}
                 </>
-              </StyledInputContainer>
-            </div>
-          ) : null}
-          {method !== NotificationMethodOption.Webhook ? (
-            <div className="inline-container">
-              <StyledInputContainer>
-                <div className="control-label">
-                  {t(
-                    '%s recipients',
-                    method === NotificationMethodOption.SlackV2
-                      ? NotificationMethodOption.Slack
-                      : method,
-                  )}
-                  <span className="required">*</span>
-                </div>
-                <div>
-                  {[
-                    NotificationMethodOption.Email,
-                    NotificationMethodOption.Slack,
-                  ].includes(method) ? (
-                    <>
-                      <div className="input-container">
-                        <Input.TextArea
-                          name="To"
-                          data-test="recipients"
-                          value={recipientValue}
-                          onChange={onRecipientsChange}
-                        />
-                      </div>
-                      <div className="input-container">
-                        <div className="helper">
-                          {t('Recipients are separated by "," or ";"')}
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    // for SlackV2
+              ) : null}
+            </StyledInputContainer>
+          </div>
+          <div className="inline-container">
+            <StyledInputContainer>
+              <div className="control-label">
+                {t(
+                  '%s recipients',
+                  method === NotificationMethodOption.SlackV2
+                    ? NotificationMethodOption.Slack
+                    : method,
+                )}
+                <span className="required">*</span>
+              </div>
+              <div>
+                {[
+                  NotificationMethodOption.Email,
+                  NotificationMethodOption.Slack,
+                ].includes(method) ? (
+                  <>
                     <div className="input-container">
-                      <Select
-                        ariaLabel={t('Select channels')}
-                        mode="multiple"
-                        name="recipients"
-                        value={slackRecipients}
-                        options={slackOptions}
-                        onChange={onSlackRecipientsChange}
-                        allowClear
+                      <textarea
+                        name="To"
                         data-test="recipients"
-                        loading={isSlackChannelsLoading}
-                        allowSelectAll={false}
-                        labelInValue
-                      />
-                      <RefreshLabel
-                        onClick={() => updateSlackOptions({ force: true })}
-                        tooltipContent={t('Force refresh Slack channels list')}
-                        disabled={isSlackChannelsLoading}
+                        value={recipientValue}
+                        onChange={onRecipientsChange}
                       />
                     </div>
-                  )}
-                </div>
-              </StyledInputContainer>
-            </div>
-          ) : (
-            <div className="inline-container">
-              <StyledInputContainer>
-                <div className="control-label">
-                  {t('%s URL', method)}
-                  <span className="required">*</span>
-                </div>
-                <div>
+                    <div className="input-container">
+                      <div className="helper">
+                        {t('Recipients are separated by "," or ";"')}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  // for SlackV2
                   <div className="input-container">
-                    <Input
-                      name="To"
+                    <Select
+                      ariaLabel={t('Select channels')}
+                      mode="multiple"
+                      name="recipients"
+                      value={slackRecipients}
+                      options={slackOptions}
+                      onChange={onSlackRecipientsChange}
+                      allowClear
                       data-test="recipients"
-                      value={recipientValue}
-                      onChange={onRecipientsChange}
+                      loading={isSlackChannelsLoading}
+                      allowSelectAll={false}
+                      labelInValue
+                    />
+                    <RefreshLabel
+                      onClick={() => updateSlackOptions({ force: true })}
+                      tooltipContent={t('Force refresh Slack channels list')}
+                      disabled={isSlackChannelsLoading}
                     />
                   </div>
-                </div>
-              </StyledInputContainer>
-            </div>
-          )}
+                )}
+              </div>
+            </StyledInputContainer>
+          </div>
           {method === NotificationMethodOption.Email && (
             <StyledInputContainer>
               {/* Render "CC" input field if ccVisible is true */}
@@ -597,7 +574,7 @@ export const NotificationMethod: FunctionComponent<NotificationMethodProps> = ({
                     {TRANSLATIONS.EMAIL_CC_NAME}
                   </div>
                   <div className="input-container">
-                    <Input.TextArea
+                    <textarea
                       name="CC"
                       data-test="cc"
                       value={ccValue}
@@ -618,7 +595,7 @@ export const NotificationMethod: FunctionComponent<NotificationMethodProps> = ({
                     {TRANSLATIONS.EMAIL_BCC_NAME}
                   </div>
                   <div className="input-container">
-                    <Input.TextArea
+                    <textarea
                       name="BCC"
                       data-test="bcc"
                       value={bccValue}
@@ -641,7 +618,7 @@ export const NotificationMethod: FunctionComponent<NotificationMethodProps> = ({
                   onClick={() => setCcVisible(true)}
                   style={{ display: ccVisible ? 'none' : 'inline-flex' }}
                 >
-                  <Icons.MailOutlined iconSize="xs" className="icon" />
+                  <Icons.Email className="icon" />
                   {t('Add CC Recipients')}
                 </span>
                 <span
@@ -651,7 +628,7 @@ export const NotificationMethod: FunctionComponent<NotificationMethodProps> = ({
                   onClick={() => setBccVisible(true)}
                   style={{ display: bccVisible ? 'none' : 'inline-flex' }}
                 >
-                  <Icons.MailOutlined iconSize="xs" className="icon" />
+                  <Icons.Email className="icon" />
                   {t('Add BCC Recipients')}
                 </span>
               </div>

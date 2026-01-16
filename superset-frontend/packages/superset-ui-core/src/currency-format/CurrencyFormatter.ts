@@ -21,8 +21,6 @@ import { ExtensibleFunction } from '../models';
 import { getNumberFormatter, NumberFormats } from '../number-format';
 import { Currency } from '../query';
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
-
 interface CurrencyFormatterConfig {
   d3Format?: string;
   currency: Currency;
@@ -60,11 +58,7 @@ class CurrencyFormatter extends ExtensibleFunction {
   }
 
   getNormalizedD3Format() {
-    return this.d3Format.replace(/\$/g, '');
-  }
-
-  normalizeForCurrency(value: string) {
-    return value.replace(/%/g, '');
+    return this.d3Format.replace(/\$|%/g, '');
   }
 
   format(value: number) {
@@ -75,11 +69,10 @@ class CurrencyFormatter extends ExtensibleFunction {
       return formattedValue as string;
     }
 
-    const normalizedValue = this.normalizeForCurrency(formattedValue);
     if (this.currency.symbolPosition === 'prefix') {
-      return `${getCurrencySymbol(this.currency)} ${normalizedValue}`;
+      return `${getCurrencySymbol(this.currency)} ${formattedValue}`;
     }
-    return `${normalizedValue} ${getCurrencySymbol(this.currency)}`;
+    return `${formattedValue} ${getCurrencySymbol(this.currency)}`;
   }
 }
 

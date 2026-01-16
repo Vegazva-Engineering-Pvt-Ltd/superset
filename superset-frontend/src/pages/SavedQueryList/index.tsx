@@ -17,13 +17,13 @@
  * under the License.
  */
 
-import { t } from '@apache-superset/core';
 import {
   FeatureFlag,
   isFeatureEnabled,
+  styled,
   SupersetClient,
+  t,
 } from '@superset-ui/core';
-import { styled } from '@apache-superset/core/ui';
 import { useCallback, useMemo, useState, MouseEvent } from 'react';
 import { Link, useHistory } from 'react-router-dom';
 import rison from 'rison';
@@ -33,39 +33,32 @@ import {
   createFetchRelated,
 } from 'src/views/CRUD/utils';
 import { useSelector } from 'react-redux';
-import {
-  ConfirmStatusChange,
-  DeleteModal,
-  Loading,
-  Popover,
-  Tooltip,
-} from '@superset-ui/core/components';
+import Popover from 'src/components/Popover';
 import withToasts from 'src/components/MessageToasts/withToasts';
 import { useListViewResource } from 'src/views/CRUD/hooks';
-import {
-  ImportModal as ImportModelsModal,
-  TagType,
-  ModifiedInfo,
-  TagsList,
-  ListView,
-  ListViewActionsBar,
-  ListViewFilterOperator as FilterOperator,
-  type ListViewProps,
-  type ListViewActionProps,
-  type ListViewFilters,
-} from 'src/components';
+import ConfirmStatusChange from 'src/components/ConfirmStatusChange';
 import handleResourceExport from 'src/utils/export';
 import SubMenu, { ButtonProps, SubMenuProps } from 'src/features/home/SubMenu';
+import ListView, {
+  FilterOperator,
+  Filters,
+  ListViewProps,
+} from 'src/components/ListView';
+import Loading from 'src/components/Loading';
+import DeleteModal from 'src/components/DeleteModal';
+import ActionsBar, { ActionProps } from 'src/components/ListView/ActionsBar';
+import { TagsList } from 'src/components/Tags';
+import { Tooltip } from 'src/components/Tooltip';
 import { commonMenuData } from 'src/features/home/commonMenuData';
 import { QueryObjectColumns, SavedQueryObject } from 'src/views/CRUD/types';
-import { TagTypeEnum } from 'src/components/Tag/TagType';
-import { loadTags } from 'src/components/Tag/utils';
-import { Icons } from '@superset-ui/core/components/Icons';
-import copyTextToClipboard from 'src/utils/copy';
+import Tag from 'src/types/TagType';
+import ImportModelsModal from 'src/components/ImportModal/index';
+import { ModifiedInfo } from 'src/components/AuditInfo';
+import { loadTags } from 'src/components/Tags/utils';
+import Icons from 'src/components/Icons';
 import { UserWithPermissionsAndRoles } from 'src/types/bootstrapTypes';
 import SavedQueryPreviewModal from 'src/features/queries/SavedQueryPreviewModal';
 import { findPermission } from 'src/utils/findPermission';
-import { makeUrl } from 'src/utils/pathUtils';
 
 const PAGE_SIZE = 25;
 const PASSWORDS_NEEDED_MESSAGE = t(
@@ -94,14 +87,14 @@ interface SavedQueryListProps {
 const StyledTableLabel = styled.div`
   .count {
     margin-left: 5px;
-    color: ${({ theme }) => theme.colorPrimary};
+    color: ${({ theme }) => theme.colors.primary.base};
     text-decoration: underline;
     cursor: pointer;
   }
 `;
 
 const StyledPopoverItem = styled.div`
-  color: ${({ theme }) => theme.colorText};
+  color: ${({ theme }) => theme.colors.grayscale.dark2};
 `;
 
 function SavedQueryList({
@@ -192,24 +185,6 @@ function SavedQueryList({
 
   const subMenuButtons: Array<ButtonProps> = [];
 
-  if (canCreate) {
-    subMenuButtons.push({
-      name: (
-        <Tooltip
-          id="import-tooltip"
-          title={t('Import queries')}
-          placement="bottomRight"
-          data-test="import-tooltip-test"
-        >
-          <Icons.DownloadOutlined data-test="import-icon" iconSize="l" />
-        </Tooltip>
-      ),
-      buttonStyle: 'link',
-      onClick: openSavedQueryImportModal,
-      'data-test': 'import-button',
-    });
-  }
-
   if (canDelete) {
     subMenuButtons.push({
       name: t('Bulk select'),
@@ -219,33 +194,40 @@ function SavedQueryList({
   }
 
   subMenuButtons.push({
-    icon: <Icons.PlusOutlined iconSize="m" />,
-    name: t('Query'),
+    name: (
+      <Link to="/sqllab?new=true">
+        <i className="fa fa-plus" /> {t('Query')}
+      </Link>
+    ),
     buttonStyle: 'primary',
-    onClick: () => {
-      history.push(makeUrl('/sqllab?new=true'));
-    },
   });
+
+  if (canCreate) {
+    subMenuButtons.push({
+      name: (
+        <Tooltip
+          id="import-tooltip"
+          title={t('Import queries')}
+          placement="bottomRight"
+          data-test="import-tooltip-test"
+        >
+          <Icons.Import data-test="import-icon" />
+        </Tooltip>
+      ),
+      buttonStyle: 'link',
+      onClick: openSavedQueryImportModal,
+      'data-test': 'import-button',
+    });
+  }
 
   menuData.buttons = subMenuButtons;
 
   // Action methods
   const openInSqlLab = (id: number, openInNewWindow: boolean) => {
-    copyTextToClipboard(() =>
-      Promise.resolve(
-        `${window.location.origin}${makeUrl(`/sqllab?savedQueryId=${id}`)}`,
-      ),
-    )
-      .then(() => {
-        addSuccessToast(t('Link Copied!'));
-      })
-      .catch(() => {
-        addDangerToast(t('Sorry, your browser does not support copying.'));
-      });
     if (openInNewWindow) {
-      window.open(makeUrl(`/sqllab?savedQueryId=${id}`));
+      window.open(`/sqllab?savedQueryId=${id}`);
     } else {
-      history.push(makeUrl(`/sqllab?savedQueryId=${id}`));
+      history.push(`/sqllab?savedQueryId=${id}`);
     }
   };
 
@@ -294,19 +276,14 @@ function SavedQueryList({
     );
   };
 
-  const handleBulkSavedQueryExport = async (
+  const handleBulkSavedQueryExport = (
     savedQueriesToExport: SavedQueryObject[],
   ) => {
     const ids = savedQueriesToExport.map(({ id }) => id);
-    setPreparingExport(true);
-    try {
-      await handleResourceExport('saved_query', ids, () => {
-        setPreparingExport(false);
-      });
-    } catch (error) {
+    handleResourceExport('saved_query', ids, () => {
       setPreparingExport(false);
-      addDangerToast(t('There was an issue exporting the selected queries'));
-    }
+    });
+    setPreparingExport(true);
   };
 
   const handleBulkQueryDelete = (queriesToDelete: SavedQueryObject[]) => {
@@ -333,39 +310,30 @@ function SavedQueryList({
       {
         accessor: 'label',
         Header: t('Name'),
-        size: 'xxl',
         Cell: ({
           row: {
             original: { id, label },
           },
-        }: any) => (
-          <Link to={makeUrl(`/sqllab?savedQueryId=${id}`)}>{label}</Link>
-        ),
-        id: 'label',
+        }: any) => <Link to={`/sqllab?savedQueryId=${id}`}>{label}</Link>,
       },
       {
         accessor: 'description',
         Header: t('Description'),
-        size: 'xl',
-        id: 'description',
       },
       {
         accessor: 'database.database_name',
         Header: t('Database'),
-        size: 'lg',
-        id: 'database.database_name',
+        size: 'xl',
       },
       {
         accessor: 'database',
         hidden: true,
         disableSortBy: true,
-        id: 'database',
       },
       {
         accessor: 'schema',
         Header: t('Schema'),
-        size: 'lg',
-        id: 'schema',
+        size: 'xl',
       },
       {
         Cell: ({
@@ -402,9 +370,8 @@ function SavedQueryList({
         },
         accessor: 'sql_tables',
         Header: t('Tables'),
-        size: 'lg',
+        size: 'xl',
         disableSortBy: true,
-        id: 'sql_tables',
       },
       {
         Cell: ({
@@ -413,17 +380,12 @@ function SavedQueryList({
           },
         }: any) => (
           // Only show custom type tags
-          <TagsList
-            tags={tags.filter(
-              (tag: TagType) => tag.type === TagTypeEnum.Custom,
-            )}
-          />
+          <TagsList tags={tags.filter((tag: Tag) => tag.type === 1)} />
         ),
         Header: t('Tags'),
         accessor: 'tags',
         disableSortBy: true,
         hidden: !isFeatureEnabled(FeatureFlag.TaggingSystem),
-        id: 'tags',
       },
       {
         Cell: ({
@@ -437,7 +399,6 @@ function SavedQueryList({
         Header: t('Last modified'),
         accessor: 'changed_on_delta_humanized',
         size: 'xl',
-        id: 'changed_on_delta_humanized',
       },
       {
         Cell: ({ row: { original } }: any) => {
@@ -462,35 +423,33 @@ function SavedQueryList({
               label: 'edit-action',
               tooltip: t('Edit query'),
               placement: 'bottom',
-              icon: 'EditOutlined',
+              icon: 'Edit',
               onClick: handleEdit,
             },
             {
               label: 'copy-action',
               tooltip: t('Copy query URL'),
               placement: 'bottom',
-              icon: 'CopyOutlined',
+              icon: 'Copy',
               onClick: handleCopy,
             },
             canExport && {
               label: 'export-action',
               tooltip: t('Export query'),
               placement: 'bottom',
-              icon: 'UploadOutlined',
+              icon: 'Share',
               onClick: handleExport,
             },
             canDelete && {
               label: 'delete-action',
               tooltip: t('Delete query'),
               placement: 'bottom',
-              icon: 'DeleteOutlined',
+              icon: 'Trash',
               onClick: handleDelete,
             },
           ].filter(item => !!item);
 
-          return (
-            <ListViewActionsBar actions={actions as ListViewActionProps[]} />
-          );
+          return <ActionsBar actions={actions as ActionProps[]} />;
         },
         Header: t('Actions'),
         id: 'actions',
@@ -499,13 +458,12 @@ function SavedQueryList({
       {
         accessor: QueryObjectColumns.ChangedBy,
         hidden: true,
-        id: QueryObjectColumns.ChangedBy,
       },
     ],
     [canDelete, canEdit, canExport, copyQueryLink, handleSavedQueryPreview],
   );
 
-  const filters: ListViewFilters = useMemo(
+  const filters: Filters = useMemo(
     () => [
       {
         Header: t('Search'),
@@ -566,7 +524,7 @@ function SavedQueryList({
               fetchSelects: loadTags,
             },
           ]
-        : []) as ListViewFilters),
+        : []) as Filters),
       {
         Header: t('Modified by'),
         key: 'changed_by',
@@ -625,7 +583,6 @@ function SavedQueryList({
         onConfirm={handleBulkQueryDelete}
       >
         {confirmDelete => {
-          const enableBulkTag = isFeatureEnabled(FeatureFlag.TaggingSystem);
           const bulkActions: ListViewProps['bulkActions'] = [];
           if (canDelete) {
             bulkActions.push({
@@ -660,7 +617,7 @@ function SavedQueryList({
               bulkSelectEnabled={bulkSelectEnabled}
               disableBulkSelect={toggleBulkSelect}
               highlightRowId={savedQueryCurrentlyPreviewing?.id}
-              enableBulkTag={enableBulkTag}
+              enableBulkTag
               bulkTagResourceName="query"
               refreshData={refreshData}
             />
