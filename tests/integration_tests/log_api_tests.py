@@ -98,7 +98,7 @@ class TestLogApi(SupersetTestCase):
         response = json.loads(rv.data.decode("utf-8"))
         assert list(response["result"][0].keys()) == EXPECTED_COLUMNS
         assert response["result"][0]["action"] == "some_action"
-        assert response["result"][0]["user"]["username"] == "admin"
+        assert response["result"][0]["user"] == {"username": "admin"}
         db.session.delete(log)
         db.session.commit()
 
@@ -132,7 +132,7 @@ class TestLogApi(SupersetTestCase):
 
         assert list(response["result"].keys()) == EXPECTED_COLUMNS
         assert response["result"]["action"] == "some_action"
-        assert response["result"]["user"]["username"] == "admin"
+        assert response["result"]["user"] == {"username": "admin"}
         db.session.delete(log)
         db.session.commit()
 
@@ -171,18 +171,8 @@ class TestLogApi(SupersetTestCase):
         admin_user = self.get_user("admin")
         self.login(ADMIN_USERNAME)
         dash = create_dashboard("dash_slug", "dash_title", "{}", [])
-        log1 = self.insert_log(
-            "log",
-            admin_user,
-            dashboard_id=dash.id,
-            json='{"event_name": "mount_dashboard"}',
-        )
-        log2 = self.insert_log(
-            "log",
-            admin_user,
-            dashboard_id=dash.id,
-            json='{"event_name": "mount_dashboard"}',
-        )
+        log1 = self.insert_log("dashboard", admin_user, dashboard_id=dash.id)
+        log2 = self.insert_log("dashboard", admin_user, dashboard_id=dash.id)
 
         uri = f"api/v1/log/recent_activity/"  # noqa: F541
         rv = self.client.get(uri)
@@ -197,7 +187,7 @@ class TestLogApi(SupersetTestCase):
         assert response == {
             "result": [
                 {
-                    "action": "log",
+                    "action": "dashboard",
                     "item_type": "dashboard",
                     "item_url": "/superset/dashboard/dash_slug/",
                     "item_title": "dash_title",
@@ -214,20 +204,10 @@ class TestLogApi(SupersetTestCase):
         admin_user = self.get_user("admin")
         self.login(ADMIN_USERNAME)
         dash = create_dashboard("dash_slug", "dash_title", "{}", [])
-        log = self.insert_log(
-            "log",
-            admin_user,
-            dashboard_id=dash.id,
-            json='{"event_name": "mount_dashboard"}',
-        )
-        log2 = self.insert_log(
-            "log",
-            admin_user,
-            dashboard_id=dash.id,
-            json='{"event_name": "mount_explorer"}',
-        )
+        log = self.insert_log("dashboard", admin_user, dashboard_id=dash.id)
+        log2 = self.insert_log("explore", admin_user, dashboard_id=dash.id)
 
-        arguments = {"actions": ["mount_dashboard"]}
+        arguments = {"actions": ["dashboard"]}
         uri = f"api/v1/log/recent_activity/?q={prison.dumps(arguments)}"
         rv = self.client.get(uri)
 
@@ -249,18 +229,8 @@ class TestLogApi(SupersetTestCase):
         admin_user = self.get_user("admin")
         self.login(ADMIN_USERNAME)
         dash = create_dashboard("dash_slug", "dash_title", "{}", [])
-        log = self.insert_log(
-            "log",
-            admin_user,
-            dashboard_id=dash.id,
-            json='{"event_name": "mount_dashboard"}',
-        )
-        log2 = self.insert_log(
-            "log",
-            admin_user,
-            dashboard_id=dash.id,
-            json='{"event_name": "mount_dashboard"}',
-        )
+        log = self.insert_log("dashboard", admin_user, dashboard_id=dash.id)
+        log2 = self.insert_log("dashboard", admin_user, dashboard_id=dash.id)
 
         arguments = {"distinct": False}
         uri = f"api/v1/log/recent_activity/?q={prison.dumps(arguments)}"
@@ -283,24 +253,9 @@ class TestLogApi(SupersetTestCase):
         dash = create_dashboard("dash_slug", "dash_title", "{}", [])
         dash2 = create_dashboard("dash2_slug", "dash2_title", "{}", [])
         dash3 = create_dashboard("dash3_slug", "dash3_title", "{}", [])
-        log = self.insert_log(
-            "log",
-            admin_user,
-            dashboard_id=dash.id,
-            json='{"event_name": "mount_dashboard"}',
-        )
-        log2 = self.insert_log(
-            "log",
-            admin_user,
-            dashboard_id=dash2.id,
-            json='{"event_name": "mount_dashboard"}',
-        )
-        log3 = self.insert_log(
-            "log",
-            admin_user,
-            dashboard_id=dash3.id,
-            json='{"event_name": "mount_dashboard"}',
-        )
+        log = self.insert_log("dashboard", admin_user, dashboard_id=dash.id)
+        log2 = self.insert_log("dashboard", admin_user, dashboard_id=dash2.id)
+        log3 = self.insert_log("dashboard", admin_user, dashboard_id=dash3.id)
 
         now = datetime.now()
         log3.dttm = now
@@ -316,7 +271,7 @@ class TestLogApi(SupersetTestCase):
         assert response == {
             "result": [
                 {
-                    "action": "log",
+                    "action": "dashboard",
                     "item_type": "dashboard",
                     "item_url": "/superset/dashboard/dash3_slug/",
                     "item_title": "dash3_title",
@@ -324,7 +279,7 @@ class TestLogApi(SupersetTestCase):
                     "time_delta_humanized": ANY,
                 },
                 {
-                    "action": "log",
+                    "action": "dashboard",
                     "item_type": "dashboard",
                     "item_url": "/superset/dashboard/dash2_slug/",
                     "item_title": "dash2_title",
@@ -351,7 +306,7 @@ class TestLogApi(SupersetTestCase):
         assert response == {
             "result": [
                 {
-                    "action": "log",
+                    "action": "dashboard",
                     "item_type": "dashboard",
                     "item_url": "/superset/dashboard/dash_slug/",
                     "item_title": "dash_title",

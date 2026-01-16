@@ -16,32 +16,24 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import PropTypes from 'prop-types';
-import {
-  Tooltip,
-  Button,
-  DeleteModal,
-  UnsavedChangesModal,
-} from '@superset-ui/core/components';
-import { AlteredSliceTag } from 'src/components';
-import { SupersetClient } from '@superset-ui/core';
-import { logging } from '@apache-superset/core';
-import { css, t } from '@apache-superset/core/ui';
+import { Tooltip } from 'src/components/Tooltip';
+import { css, logging, SupersetClient, t } from '@superset-ui/core';
 import { chartPropShape } from 'src/dashboard/util/propShapes';
-import { Icons } from '@superset-ui/core/components/Icons';
+import AlteredSliceTag from 'src/components/AlteredSliceTag';
+import Button from 'src/components/Button';
+import Icons from 'src/components/Icons';
 import PropertiesModal from 'src/explore/components/PropertiesModal';
 import { sliceUpdated } from 'src/explore/actions/exploreActions';
-import { PageHeaderWithActions } from '@superset-ui/core/components/PageHeaderWithActions';
+import { PageHeaderWithActions } from 'src/components/PageHeaderWithActions';
 import { setSaveChartModalVisibility } from 'src/explore/actions/saveModalActions';
 import { applyColors, resetColors } from 'src/utils/colorScheme';
 import ReportModal from 'src/features/reports/ReportModal';
+import DeleteModal from 'src/components/DeleteModal';
 import { deleteActiveReport } from 'src/features/reports/ReportModal/actions';
-import { useUnsavedChangesPrompt } from 'src/hooks/useUnsavedChangesPrompt';
-import { getChartFormDiffs } from 'src/utils/getChartFormDiffs';
-import { StreamingExportModal } from 'src/components/StreamingExportModal';
 import { useExploreAdditionalActionsMenu } from '../useExploreAdditionalActionsMenu';
 import { useExploreMetadataBar } from './useExploreMetadataBar';
 
@@ -60,11 +52,10 @@ const propTypes = {
   timeout: PropTypes.number,
   chart: chartPropShape,
   saveDisabled: PropTypes.bool,
-  isSaveModalVisible: PropTypes.bool,
 };
 
 const saveButtonStyles = theme => css`
-  color: ${theme.colorPrimaryText};
+  color: ${theme.colors.primary.dark2};
   & > span[role='img'] {
     margin-right: 0;
   }
@@ -73,9 +64,9 @@ const saveButtonStyles = theme => css`
 const additionalItemsStyles = theme => css`
   display: flex;
   align-items: center;
-  margin-left: ${theme.sizeUnit}px;
+  margin-left: ${theme.gridUnit}px;
   & > span {
-    margin-right: ${theme.sizeUnit * 3}px;
+    margin-right: ${theme.gridUnit * 3}px;
   }
 `;
 
@@ -94,16 +85,13 @@ export const ExploreChartHeader = ({
   sliceName,
   saveDisabled,
   metadata,
-  isSaveModalVisible,
 }) => {
   const dispatch = useDispatch();
   const { latestQueryFormData, sliceFormData } = chart;
   const [isPropertiesModalOpen, setIsPropertiesModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [currentReportDeleting, setCurrentReportDeleting] = useState(null);
-  const [shouldForceCloseModal, setShouldForceCloseModal] = useState(false);
-
-  const updateCategoricalNamespace = useCallback(async () => {
+  const updateCategoricalNamespace = async () => {
     const { dashboards } = metadata || {};
     const dashboard =
       dashboardId && dashboards && dashboards.find(d => d.id === dashboardId);
@@ -131,11 +119,11 @@ export const ExploreChartHeader = ({
         logging.info(t('Unable to retrieve dashboard colors'));
       }
     }
-  }, [dashboardColorScheme, dashboardId, metadata]);
+  };
 
   useEffect(() => {
     updateCategoricalNamespace();
-  }, [updateCategoricalNamespace]);
+  }, []);
 
   const openPropertiesModal = () => {
     setIsPropertiesModalOpen(true);
@@ -152,6 +140,10 @@ export const ExploreChartHeader = ({
   const closeReportModal = () => {
     setIsReportModalOpen(false);
   };
+
+  const showModal = useCallback(() => {
+    dispatch(setSaveChartModalVisibility(true));
+  }, [dispatch]);
 
   const updateSlice = useCallback(
     slice => {
@@ -175,7 +167,7 @@ export const ExploreChartHeader = ({
     [redirectSQLLab, history],
   );
 
-  const [menu, isDropdownVisible, setIsDropdownVisible, streamingExportState] =
+  const [menu, isDropdownVisible, setIsDropdownVisible] =
     useExploreAdditionalActionsMenu(
       latestQueryFormData,
       canDownload,
@@ -189,53 +181,8 @@ export const ExploreChartHeader = ({
     );
 
   const metadataBar = useExploreMetadataBar(metadata, slice);
+
   const oldSliceName = slice?.slice_name;
-
-  const originalFormData = useMemo(() => {
-    if (!sliceFormData) return {};
-    return {
-      ...sliceFormData,
-      chartTitle: oldSliceName,
-    };
-  }, [sliceFormData, oldSliceName]);
-
-  const currentFormData = useMemo(
-    () => ({ ...formData, chartTitle: sliceName }),
-    [formData, sliceName],
-  );
-
-  const formDiffs = useMemo(
-    () => getChartFormDiffs(originalFormData, currentFormData),
-    [originalFormData, currentFormData],
-  );
-
-  const {
-    showModal: showUnsavedChangesModal,
-    setShowModal: setShowUnsavedChangesModal,
-    handleConfirmNavigation,
-    handleSaveAndCloseModal,
-    triggerManualSave,
-  } = useUnsavedChangesPrompt({
-    hasUnsavedChanges: Object.keys(formDiffs).length > 0,
-    onSave: () => dispatch(setSaveChartModalVisibility(true)),
-    isSaveModalVisible,
-    manualSaveOnUnsavedChanges: true,
-  });
-
-  const showModal = useCallback(() => {
-    triggerManualSave();
-  }, [triggerManualSave]);
-
-  useEffect(() => {
-    if (!isSaveModalVisible) setShouldForceCloseModal(true);
-  }, [isSaveModalVisible, setShowUnsavedChangesModal]);
-
-  useEffect(() => {
-    if (!showUnsavedChangesModal && shouldForceCloseModal) {
-      setShouldForceCloseModal(false);
-    }
-  }, [showUnsavedChangesModal, shouldForceCloseModal]);
-
   return (
     <>
       <PageHeaderWithActions
@@ -267,9 +214,11 @@ export const ExploreChartHeader = ({
             {sliceFormData ? (
               <AlteredSliceTag
                 className="altered"
-                diffs={formDiffs}
-                origFormData={originalFormData}
-                currentFormData={currentFormData}
+                origFormData={{
+                  ...sliceFormData,
+                  chartTitle: oldSliceName,
+                }}
+                currentFormData={{ ...formData, chartTitle: sliceName }}
               />
             ) : null}
             {metadataBar}
@@ -291,8 +240,8 @@ export const ExploreChartHeader = ({
                 disabled={saveDisabled}
                 data-test="query-save-button"
                 css={saveButtonStyles}
-                icon={<Icons.SaveOutlined />}
               >
+                <Icons.SaveOutlined iconSize="l" />
                 {t('Save')}
               </Button>
             </div>
@@ -339,23 +288,6 @@ export const ExploreChartHeader = ({
           title={t('Delete Report?')}
         />
       )}
-
-      <UnsavedChangesModal
-        title={t('Save changes to your chart?')}
-        body={t("If you don't save, changes will be lost.")}
-        showModal={showUnsavedChangesModal}
-        onHide={() => setShowUnsavedChangesModal(false)}
-        onConfirmNavigation={handleConfirmNavigation}
-        handleSave={handleSaveAndCloseModal}
-      />
-
-      <StreamingExportModal
-        visible={streamingExportState.isVisible}
-        onCancel={streamingExportState.onCancel}
-        onRetry={streamingExportState.onRetry}
-        onDownload={streamingExportState.onDownload}
-        progress={streamingExportState.progress}
-      />
     </>
   );
 };

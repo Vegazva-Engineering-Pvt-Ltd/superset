@@ -18,8 +18,13 @@
  */
 
 import { useEffect, useState } from 'react';
-import { JsonObject, seed, SuperChart, SequentialD3 } from '@superset-ui/core';
-import { useTheme } from '@apache-superset/core/ui';
+import {
+  JsonObject,
+  seed,
+  SuperChart,
+  SequentialD3,
+  useTheme,
+} from '@superset-ui/core';
 import CountryMapChartPlugin, {
   countries,
 } from '@superset-ui/legacy-plugin-chart-country-map';
@@ -79,7 +84,7 @@ export const BasicCountryMapStory = (
     return (
       <div
         style={{
-          color: theme.colorTextLabel,
+          color: theme.colors.grayscale.base,
           textAlign: 'center',
           padding: 20,
         }}

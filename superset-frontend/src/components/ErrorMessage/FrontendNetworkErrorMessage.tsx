@@ -16,12 +16,12 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { t } from '@apache-superset/core';
+import { t } from '@superset-ui/core';
 
-import type { ErrorMessageComponentProps } from './types';
-import { ErrorAlert } from './ErrorAlert';
+import { ErrorMessageComponentProps } from './types';
+import ErrorAlert from './ErrorAlert';
 
-export function FrontendNetworkErrorMessage({
+function FrontendNetworkErrorMessage({
   error,
   subtitle,
   compact,
@@ -36,3 +36,4 @@ export function FrontendNetworkErrorMessage({
     />
   );
 }
+export default FrontendNetworkErrorMessage;

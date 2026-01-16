@@ -18,12 +18,18 @@
  */
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { t } from '@apache-superset/core';
-import { Currency, ensureIsArray, getCurrencySymbol } from '@superset-ui/core';
-import { css, styled } from '@apache-superset/core/ui';
+import {
+  css,
+  Currency,
+  ensureIsArray,
+  getCurrencySymbol,
+  styled,
+  t,
+} from '@superset-ui/core';
 import { CSSObject } from '@emotion/react';
-import { Select, type SelectProps } from '@superset-ui/core/components';
+import { Select } from 'src/components';
 import { ViewState } from 'src/views/types';
+import { SelectProps } from 'src/components/Select/types';
 import ControlHeader from '../../ControlHeader';
 
 export interface CurrencyControlProps {
@@ -41,7 +47,7 @@ const CurrencyControlContainer = styled.div`
     align-items: center;
 
     & > :first-child {
-      margin-right: ${theme.sizeUnit * 4}px;
+      margin-right: ${theme.gridUnit * 4}px;
       min-width: 0;
       flex: 1;
     }

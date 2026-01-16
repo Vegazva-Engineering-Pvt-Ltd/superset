@@ -23,18 +23,23 @@ import {
   useMemo,
   useEffect,
 } from 'react';
-import type { SelectValue } from '@superset-ui/core/components';
+import { SelectValue } from 'antd/lib/select';
 
-import { t } from '@apache-superset/core';
-import { getClientErrorMessage, getClientErrorObject } from '@superset-ui/core';
-import { styled } from '@apache-superset/core/ui';
-import { CertifiedBadge, Select } from '@superset-ui/core/components';
-import { DatabaseSelector } from 'src/components';
-import { Icons } from '@superset-ui/core/components/Icons';
-import type { DatabaseObject } from 'src/components/DatabaseSelector/types';
-import { StyledFormLabel } from 'src/components/DatabaseSelector/styles';
-import RefreshLabel from '@superset-ui/core/components/RefreshLabel';
-import WarningIconWithTooltip from '@superset-ui/core/components/WarningIconWithTooltip';
+import {
+  styled,
+  t,
+  getClientErrorMessage,
+  getClientErrorObject,
+} from '@superset-ui/core';
+import { Select } from 'src/components';
+import { FormLabel } from 'src/components/Form';
+import Icons from 'src/components/Icons';
+import DatabaseSelector, {
+  DatabaseObject,
+} from 'src/components/DatabaseSelector';
+import RefreshLabel from 'src/components/RefreshLabel';
+import CertifiedBadge from 'src/components/CertifiedBadge';
+import WarningIconWithTooltip from 'src/components/WarningIconWithTooltip';
 import { useToasts } from 'src/components/MessageToasts/withToasts';
 import { useTables, Table } from 'src/hooks/apiResources';
 
@@ -46,7 +51,8 @@ const TableSelectorWrapper = styled.div`
       display: flex;
       align-items: center;
       width: ${REFRESH_WIDTH}px;
-      margin-left: ${theme.sizeUnit}px;
+      margin-left: ${theme.gridUnit}px;
+      margin-top: ${theme.gridUnit * 5}px;
     }
 
     .section {
@@ -56,17 +62,17 @@ const TableSelectorWrapper = styled.div`
     }
 
     .divider {
-      border-bottom: 1px solid ${theme.colorSplit};
+      border-bottom: 1px solid ${theme.colors.secondary.light5};
       margin: 15px 0;
     }
 
     .table-length {
-      color: ${theme.colorTextSecondary};
+      color: ${theme.colors.grayscale.light1};
     }
 
     .select {
       flex: 1;
-      max-width: calc(100% - ${theme.sizeUnit + REFRESH_WIDTH}px)
+      max-width: calc(100% - ${theme.gridUnit + REFRESH_WIDTH}px)
     }
   `}
 `;
@@ -78,7 +84,7 @@ const TableLabel = styled.span`
 
   svg,
   small {
-    margin-right: ${({ theme }) => theme.sizeUnit}px;
+    margin-right: ${({ theme }) => theme.gridUnit}px;
   }
 `;
 
@@ -119,11 +125,9 @@ export const TableOption = ({ table }: { table: Table }) => {
   return (
     <TableLabel title={value}>
       {type === 'view' ? (
-        <Icons.FunctionOutlined iconSize="m" />
-      ) : type === 'materialized_view' ? (
-        <Icons.ProfileOutlined iconSize="m" />
+        <Icons.Eye iconSize="m" />
       ) : (
-        <Icons.TableOutlined iconSize="m" />
+        <Icons.Table iconSize="m" />
       )}
       {extra?.certification && (
         <CertifiedBadge
@@ -213,12 +217,11 @@ const TableSelector: FunctionComponent<TableSelectorProps> = ({
       data
         ? data.options.map(table => ({
             value: table.value,
-            label: customTableOptionLabelRenderer ? (
-              customTableOptionLabelRenderer(table)
-            ) : (
-              <TableOption table={table} />
-            ),
+            label: <TableOption table={table} />,
             text: table.value,
+            ...(customTableOptionLabelRenderer && {
+              customLabel: customTableOptionLabelRenderer(table),
+            }),
           }))
         : [],
     [data, customTableOptionLabelRenderer],
@@ -307,13 +310,18 @@ const TableSelector: FunctionComponent<TableSelectorProps> = ({
   function renderTableSelect() {
     const disabled = (currentSchema && !formMode && readOnly) || !currentSchema;
 
-    const label = sqlLabMode ? t('See table schema') : t('Table');
+    const header = sqlLabMode ? (
+      <FormLabel>{t('See table schema')}</FormLabel>
+    ) : (
+      <FormLabel>{t('Table')}</FormLabel>
+    );
 
     const select = (
       <Select
         ariaLabel={t('Select table or type to search tables')}
         disabled={disabled}
         filterOption={handleFilterOption}
+        header={header}
         labelInValue
         loading={loadingTables}
         name="select-table"
@@ -337,12 +345,7 @@ const TableSelector: FunctionComponent<TableSelectorProps> = ({
       />
     );
 
-    return (
-      <>
-        <StyledFormLabel>{label}</StyledFormLabel>
-        {renderSelectRow(select, refreshLabel)}
-      </>
-    );
+    return renderSelectRow(select, refreshLabel);
   }
 
   return (

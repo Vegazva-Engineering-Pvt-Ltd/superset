@@ -232,8 +232,7 @@ test('returns column keywords among selected tables', async () => {
     );
     storeWithSqlLab.dispatch(
       addTable(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        { id: expectQueryEditorId } as any,
+        { id: expectQueryEditorId },
         expectTable,
         expectCatalog,
         expectSchema,
@@ -277,8 +276,7 @@ test('returns column keywords among selected tables', async () => {
   act(() => {
     storeWithSqlLab.dispatch(
       addTable(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        { id: expectQueryEditorId } as any,
+        { id: expectQueryEditorId },
         unexpectedTable,
         expectCatalog,
         expectSchema,

@@ -19,15 +19,11 @@
 import { useEffect, useState } from 'react';
 import SelectControl from './SelectControl';
 
-interface XAxisSortControlProps {
+export default function XAxisSortControl(props: {
   onChange: (val: string | undefined) => void;
   value: string | null;
   shouldReset: boolean;
-  name?: string;
-  [key: string]: unknown;
-}
-
-export default function XAxisSortControl(props: XAxisSortControlProps) {
+}) {
   const [value, setValue] = useState(props.value);
   useEffect(() => {
     if (props.shouldReset) {
@@ -36,11 +32,5 @@ export default function XAxisSortControl(props: XAxisSortControlProps) {
     }
   }, [props.shouldReset, props.value]);
 
-  return (
-    <SelectControl
-      {...props}
-      name={props.name ?? 'x_axis_sort'}
-      value={value}
-    />
-  );
+  return <SelectControl {...props} value={value} />;
 }

@@ -18,13 +18,13 @@
  */
 
 import { useState, ReactNode, SyntheticEvent } from 'react';
-import { styled } from '@apache-superset/core/ui';
+import { styled } from '@superset-ui/core';
 import type { Decorator } from '@storybook/react';
 import { ResizeCallbackData } from 'react-resizable';
 import ResizablePanel, { Size } from './ResizablePanel';
 
 export const SupersetBody = styled.div`
-  background: ${({ theme }) => theme.colorBgLayout};
+  background: ${({ theme }) => theme.colors.grayscale.light4};
   padding: 16px;
   min-height: 100%;
 

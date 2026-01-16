@@ -57,7 +57,6 @@ export default function EchartsTimeseries({
   refs,
   emitCrossFilters,
   coltypeMapping,
-  onLegendScroll,
 }: TimeseriesChartTransformedProps) {
   const { stack } = formData;
   const echartRef = useRef<EchartsHandler | null>(null);
@@ -67,32 +66,8 @@ export default function EchartsTimeseries({
   const extraControlRef = useRef<HTMLDivElement>(null);
   const [extraControlHeight, setExtraControlHeight] = useState(0);
   useEffect(() => {
-    const element = extraControlRef.current;
-    if (!element) {
-      setExtraControlHeight(0);
-      return;
-    }
-
-    const updateHeight = () => {
-      setExtraControlHeight(element.offsetHeight || 0);
-    };
-
-    updateHeight();
-
-    if (typeof ResizeObserver === 'function') {
-      const resizeObserver = new ResizeObserver(() => {
-        updateHeight();
-      });
-      resizeObserver.observe(element);
-      return () => {
-        resizeObserver.disconnect();
-      };
-    }
-
-    window.addEventListener('resize', updateHeight);
-    return () => {
-      window.removeEventListener('resize', updateHeight);
-    };
+    const updatedHeight = extraControlRef.current?.offsetHeight || 0;
+    setExtraControlHeight(updatedHeight);
   }, [formData.showExtraControls]);
 
   const hasDimensions = ensureIsArray(groupby).length > 0;
@@ -184,9 +159,6 @@ export default function EchartsTimeseries({
     mouseover: params => {
       onFocusedSeries(params.seriesName);
     },
-    legendscroll: payload => {
-      onLegendScroll?.(payload.scrollDataIndex);
-    },
     legendselectchanged: payload => {
       onLegendStateChanged?.(payload.selected);
     },
@@ -233,18 +205,12 @@ export default function EchartsTimeseries({
           }),
         );
         groupBy.forEach((dimension, i) => {
-          const dimensionValues = labelMap[seriesName] ?? [];
-
-          // Skip the metric values at the beginning and get the actual dimension value
-          // If we have multiple metrics, they come first, then the dimension values
-          const metricsCount = dimensionValues.length - groupBy.length;
-          const val = dimensionValues[metricsCount + i];
-
+          const val = labelMap[seriesName][i];
           drillByFilters.push({
             col: dimension,
             op: '==',
             val,
-            formattedVal: formatSeriesName(val, {
+            formattedVal: formatSeriesName(values[i], {
               timeFormatter: getTimeFormatter(formData.dateFormat),
               numberFormatter: getNumberFormatter(formData.numberFormat),
               coltype: coltypeMapping?.[getColumnLabel(dimension)],
@@ -306,7 +272,6 @@ export default function EchartsTimeseries({
         eventHandlers={eventHandlers}
         zrEventHandlers={zrEventHandlers}
         selectedValues={selectedValues}
-        vizType={formData.vizType}
       />
     </>
   );

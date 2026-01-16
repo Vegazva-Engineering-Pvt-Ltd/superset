@@ -20,18 +20,16 @@ from superset.migrations.shared.migrate_viz import MigratePivotTable
 from tests.unit_tests.migrations.viz.utils import migrate_and_assert
 
 SOURCE_FORM_DATA: dict[str, Any] = {
-    "datasource": "1__table",
     "granularity_sqla": "ds",
-    "time_range": "1925-04-24 : 2025-04-24",
+    "time_range": "100 years ago : now",
     "viz_type": "pivot_table",
 }
 
 TARGET_FORM_DATA: dict[str, Any] = {
-    "datasource": "1__table",
     "form_data_bak": SOURCE_FORM_DATA,
     "granularity_sqla": "ds",
     "rowOrder": "value_z_to_a",
-    "time_range": "1925-04-24 : 2025-04-24",
+    "time_range": "100 years ago : now",
     "viz_type": "pivot_table_v2",
 }
 
@@ -42,7 +40,7 @@ def test_migration() -> None:
     target["adhoc_filters"] = [
         {
             "clause": "WHERE",
-            "comparator": "1925-04-24 : 2025-04-24",
+            "comparator": "100 years ago : now",
             "expressionType": "SIMPLE",
             "operator": "TEMPORAL_RANGE",
             "subject": "ds",
@@ -67,9 +65,7 @@ def test_custom_sql_time_column() -> None:
             "comparator": None,
             "expressionType": "SQL",
             "operator": "TEMPORAL_RANGE",
-            "sqlExpression": (
-                "sum(ds) >= '1925-04-24T00:00:00' AND sum(ds) < '2025-04-24T00:00:00'"
-            ),
+            "sqlExpression": "sum(ds)",
             "subject": "ds",
         }
     ]

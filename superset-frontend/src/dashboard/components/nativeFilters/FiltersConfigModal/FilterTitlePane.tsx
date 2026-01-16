@@ -18,11 +18,9 @@
  */
 import { useRef, FC } from 'react';
 
-import { t } from '@apache-superset/core';
-import { NativeFilterType } from '@superset-ui/core';
-import { styled, useTheme } from '@apache-superset/core/ui';
-import { Button } from '@superset-ui/core/components';
-import { Icons } from '@superset-ui/core/components/Icons';
+import { NativeFilterType, styled, t, useTheme } from '@superset-ui/core';
+import { Button } from 'src/components';
+import Icons from 'src/components/Icons';
 
 import FilterTitleContainer from './FilterTitleContainer';
 import { FilterRemoval } from './types';
@@ -44,7 +42,7 @@ const TabsContainer = styled.div`
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: ${({ theme }) => theme.sizeUnit * 3}px;
+  padding: ${({ theme }) => theme.gridUnit * 3}px;
   padding-top: 2px;
 `;
 
@@ -67,6 +65,12 @@ const FilterTitlePane: FC<Props> = ({
   const handleOnAdd = (type: NativeFilterType) => {
     onAdd(type);
     setTimeout(() => {
+      const element = document.getElementById('native-filters-tabs');
+      if (element) {
+        const navList = element.getElementsByClassName('ant-tabs-nav-list')[0];
+        navList.scrollTop = navList.scrollHeight;
+      }
+
       filtersContainerRef?.current?.scroll?.({
         top: filtersContainerRef.current.scrollHeight,
         behavior: 'smooth',
@@ -99,35 +103,26 @@ const FilterTitlePane: FC<Props> = ({
           display: 'flex',
           justifyContent: 'space-around',
           alignItems: 'flex-start',
-          paddingTop: theme.sizeUnit * 3,
-          position: 'sticky',
-          bottom: theme.sizeUnit * 3,
+          paddingTop: theme.gridUnit * 3,
         }}
       >
         <Button
           buttonSize="default"
           buttonStyle="secondary"
-          icon={
-            <Icons.FilterOutlined iconColor={theme.colorPrimary} iconSize="m" />
-          }
+          icon={<Icons.Filter iconSize="m" />}
           data-test="add-new-filter-button"
           onClick={() => handleOnAdd(NativeFilterType.NativeFilter)}
         >
-          {t('Add filter')}
+          {t('Add Filter')}
         </Button>
         <Button
           buttonSize="default"
           buttonStyle="secondary"
-          icon={
-            <Icons.PicCenterOutlined
-              iconColor={theme.colorPrimary}
-              iconSize="m"
-            />
-          }
+          icon={<Icons.PicCenterOutlined iconSize="m" />}
           data-test="add-new-divider-button"
           onClick={() => handleOnAdd(NativeFilterType.Divider)}
         >
-          {t('Add divider')}
+          {t('Add Divider')}
         </Button>
       </div>
     </TabsContainer>

@@ -21,8 +21,7 @@ import {
   ControlSetItem,
   QueryModeLabel,
 } from '@superset-ui/chart-controls';
-import { t } from '@apache-superset/core';
-import { QueryMode } from '@superset-ui/core';
+import { QueryMode, t } from '@superset-ui/core';
 import { getQueryMode } from './shared';
 
 const queryMode: ControlConfig<'RadioButtonControl'> = {

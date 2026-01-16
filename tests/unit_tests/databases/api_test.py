@@ -40,10 +40,8 @@ from superset.commands.database.uploaders.excel_reader import ExcelReader
 from superset.db_engine_specs.sqlite import SqliteEngineSpec
 from superset.errors import ErrorLevel, SupersetError, SupersetErrorType
 from superset.exceptions import OAuth2RedirectError, SupersetSecurityException
-from superset.sql.parse import Table
-from superset.superset_typing import OAuth2State
+from superset.sql_parse import Table
 from superset.utils import json
-from superset.utils.oauth2 import encode_oauth2_state
 from tests.unit_tests.fixtures.common import (
     create_columnar_file,
     create_csv_file,
@@ -67,7 +65,7 @@ def test_filter_by_uuid(
     from superset.databases.api import DatabaseRestApi
     from superset.models.core import Database
 
-    DatabaseRestApi.datamodel._session = session
+    DatabaseRestApi.datamodel.session = session
 
     # create table for databases
     Database.metadata.create_all(session.get_bind())  # pylint: disable=no-member
@@ -135,7 +133,7 @@ def test_password_mask(
     from superset.databases.api import DatabaseRestApi
     from superset.models.core import Database
 
-    DatabaseRestApi.datamodel._session = session
+    DatabaseRestApi.datamodel.session = session
 
     # create table for databases
     Database.metadata.create_all(session.get_bind())  # pylint: disable=no-member
@@ -191,7 +189,7 @@ def test_database_connection(
     from superset.databases.api import DatabaseRestApi
     from superset.models.core import Database
 
-    DatabaseRestApi.datamodel._session = session
+    DatabaseRestApi.datamodel.session = session
 
     # create table for databases
     Database.metadata.create_all(session.get_bind())  # pylint: disable=no-member
@@ -308,7 +306,6 @@ def test_database_connection(
             },
             "server_cert": None,
             "sqlalchemy_uri": "gsheets://",
-            "ssh_tunnel": None,
             "uuid": "02feae18-2dd6-4bb4-a9c0-49e9d4f29d58",
         },
     }
@@ -356,7 +353,7 @@ def test_update_with_password_mask(
     from superset.databases.api import DatabaseRestApi
     from superset.models.core import Database
 
-    DatabaseRestApi.datamodel._session = session
+    DatabaseRestApi.datamodel.session = session
 
     # create table for databases
     Database.metadata.create_all(session.get_bind())  # pylint: disable=no-member
@@ -487,6 +484,160 @@ def test_non_zip_import(client: Any, full_api_access: None) -> None:
     }
 
 
+def test_delete_ssh_tunnel(
+    mocker: MockerFixture,
+    app: Any,
+    session: Session,
+    client: Any,
+    full_api_access: None,
+) -> None:
+    """
+    Test that we can delete SSH Tunnel
+    """
+    with app.app_context():
+        from superset.daos.database import DatabaseDAO
+        from superset.databases.api import DatabaseRestApi
+        from superset.databases.ssh_tunnel.models import SSHTunnel
+        from superset.models.core import Database
+
+        DatabaseRestApi.datamodel.session = session
+
+        # create table for databases
+        Database.metadata.create_all(session.get_bind())  # pylint: disable=no-member
+
+        # Create our Database
+        database = Database(
+            database_name="my_database",
+            sqlalchemy_uri="gsheets://",
+            encrypted_extra=json.dumps(
+                {
+                    "service_account_info": {
+                        "type": "service_account",
+                        "project_id": "black-sanctum-314419",
+                        "private_key_id": "259b0d419a8f840056158763ff54d8b08f7b8173",
+                        "private_key": "SECRET",
+                        "client_email": "google-spreadsheets-demo-servi@black-sanctum-314419.iam.gserviceaccount.com",  # noqa: E501
+                        "client_id": "SSH_TUNNEL_CREDENTIALS_CLIENT",
+                        "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                        "token_uri": "https://oauth2.googleapis.com/token",
+                        "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+                        "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/google-spreadsheets-demo-servi%40black-sanctum-314419.iam.gserviceaccount.com",
+                    },
+                }
+            ),
+        )
+        db.session.add(database)
+        db.session.commit()
+
+        # mock the lookup so that we don't need to include the driver
+        mocker.patch("sqlalchemy.engine.URL.get_driver_name", return_value="gsheets")
+        mocker.patch("superset.utils.log.DBEventLogger.log")
+        mocker.patch(
+            "superset.commands.database.ssh_tunnel.delete.is_feature_enabled",
+            return_value=True,
+        )
+
+        # Create our SSHTunnel
+        tunnel = SSHTunnel(
+            database_id=1,
+            database=database,
+        )
+
+        db.session.add(tunnel)
+        db.session.commit()
+
+        # Get our recently created SSHTunnel
+        response_tunnel = DatabaseDAO.get_ssh_tunnel(1)
+        assert response_tunnel
+        assert isinstance(response_tunnel, SSHTunnel)
+        assert 1 == response_tunnel.database_id
+
+        # Delete the recently created SSHTunnel
+        response_delete_tunnel = client.delete(
+            f"/api/v1/database/{database.id}/ssh_tunnel/"
+        )
+        assert response_delete_tunnel.json["message"] == "OK"
+
+        response_tunnel = DatabaseDAO.get_ssh_tunnel(1)
+        assert response_tunnel is None
+
+
+def test_delete_ssh_tunnel_not_found(
+    mocker: MockerFixture,
+    app: Any,
+    session: Session,
+    client: Any,
+    full_api_access: None,
+) -> None:
+    """
+    Test that we cannot delete a tunnel that does not exist
+    """
+    with app.app_context():
+        from superset.daos.database import DatabaseDAO
+        from superset.databases.api import DatabaseRestApi
+        from superset.databases.ssh_tunnel.models import SSHTunnel
+        from superset.models.core import Database
+
+        DatabaseRestApi.datamodel.session = session
+
+        # create table for databases
+        Database.metadata.create_all(session.get_bind())  # pylint: disable=no-member
+
+        # Create our Database
+        database = Database(
+            database_name="my_database",
+            sqlalchemy_uri="gsheets://",
+            encrypted_extra=json.dumps(
+                {
+                    "service_account_info": {
+                        "type": "service_account",
+                        "project_id": "black-sanctum-314419",
+                        "private_key_id": "259b0d419a8f840056158763ff54d8b08f7b8173",
+                        "private_key": "SECRET",
+                        "client_email": "google-spreadsheets-demo-servi@black-sanctum-314419.iam.gserviceaccount.com",  # noqa: E501
+                        "client_id": "SSH_TUNNEL_CREDENTIALS_CLIENT",
+                        "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                        "token_uri": "https://oauth2.googleapis.com/token",
+                        "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+                        "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/google-spreadsheets-demo-servi%40black-sanctum-314419.iam.gserviceaccount.com",
+                    },
+                }
+            ),
+        )
+        db.session.add(database)
+        db.session.commit()
+
+        # mock the lookup so that we don't need to include the driver
+        mocker.patch("sqlalchemy.engine.URL.get_driver_name", return_value="gsheets")
+        mocker.patch("superset.utils.log.DBEventLogger.log")
+        mocker.patch(
+            "superset.commands.database.ssh_tunnel.delete.is_feature_enabled",
+            return_value=True,
+        )
+
+        # Create our SSHTunnel
+        tunnel = SSHTunnel(
+            database_id=1,
+            database=database,
+        )
+
+        db.session.add(tunnel)
+        db.session.commit()
+
+        # Delete the recently created SSHTunnel
+        response_delete_tunnel = client.delete("/api/v1/database/2/ssh_tunnel/")
+        assert response_delete_tunnel.json["message"] == "Not found"
+
+        # Get our recently created SSHTunnel
+        response_tunnel = DatabaseDAO.get_ssh_tunnel(1)
+        assert response_tunnel
+        assert isinstance(response_tunnel, SSHTunnel)
+        assert 1 == response_tunnel.database_id
+
+        response_tunnel = DatabaseDAO.get_ssh_tunnel(2)
+        assert response_tunnel is None
+
+
 def test_apply_dynamic_database_filter(
     mocker: MockerFixture,
     app: Any,
@@ -505,7 +656,7 @@ def test_apply_dynamic_database_filter(
         from superset.databases.api import DatabaseRestApi
         from superset.models.core import Database
 
-        DatabaseRestApi.datamodel._session = session
+        DatabaseRestApi.datamodel.session = session
 
         # create table for databases
         Database.metadata.create_all(session.get_bind())  # pylint: disable=no-member
@@ -545,6 +696,10 @@ def test_apply_dynamic_database_filter(
         # mock the lookup so that we don't need to include the driver
         mocker.patch("sqlalchemy.engine.URL.get_driver_name", return_value="gsheets")
         mocker.patch("superset.utils.log.DBEventLogger.log")
+        mocker.patch(
+            "superset.commands.database.ssh_tunnel.delete.is_feature_enabled",
+            return_value=False,
+        )
 
         def _base_filter(query):
             from superset.models.core import Database
@@ -564,24 +719,19 @@ def test_apply_dynamic_database_filter(
         # Ensure that the filter has not been called because it's not in our config
         assert base_filter_mock.call_count == 0
 
-        # Temporarily update the config
-        original_filters = current_app.config.get("EXTRA_DYNAMIC_QUERY_FILTERS", {})
-        current_app.config["EXTRA_DYNAMIC_QUERY_FILTERS"] = {
-            "databases": base_filter_mock
-        }
-        try:
-            # Get filtered list
-            response_databases = DatabaseDAO.find_all()
-            assert response_databases
-            expected_db_names = ["second-database"]
-            actual_db_names = [db.database_name for db in response_databases]
-            assert actual_db_names == expected_db_names
+        original_config = current_app.config.copy()
+        original_config["EXTRA_DYNAMIC_QUERY_FILTERS"] = {"databases": base_filter_mock}
 
-            # Ensure that the filter has been called once
-            assert base_filter_mock.call_count == 1
-        finally:
-            # Restore original config
-            current_app.config["EXTRA_DYNAMIC_QUERY_FILTERS"] = original_filters
+        mocker.patch("superset.views.filters.current_app.config", new=original_config)
+        # Get filtered list
+        response_databases = DatabaseDAO.find_all()
+        assert response_databases
+        expected_db_names = ["second-database"]
+        actual_db_names = [db.database_name for db in response_databases]
+        assert actual_db_names == expected_db_names
+
+        # Ensure that the filter has been called once
+        assert base_filter_mock.call_count == 1
 
 
 def test_oauth2_happy_path(
@@ -596,13 +746,12 @@ def test_oauth2_happy_path(
     from superset.databases.api import DatabaseRestApi
     from superset.models.core import Database, DatabaseUserOAuth2Tokens
 
-    DatabaseRestApi.datamodel._session = session
+    DatabaseRestApi.datamodel.session = session
 
     # create table for databases
     Database.metadata.create_all(session.get_bind())  # pylint: disable=no-member
     db.session.add(
         Database(
-            id=1,
             database_name="my_db",
             sqlalchemy_uri="sqlite://",
             uuid=UUID("7c1b7880-a59d-47cd-8bf1-f1eb8d2863cb"),
@@ -622,12 +771,13 @@ def test_oauth2_happy_path(
         "refresh_token": "ZZZ",
     }
 
-    state: OAuth2State = {
+    state = {
         "user_id": 1,
         "database_id": 1,
-        "tab_id": "42",
-        "default_redirect_uri": "http://localhost:8088/api/v1/oauth2/",
+        "tab_id": 42,
     }
+    decode_oauth2_state = mocker.patch("superset.databases.api.decode_oauth2_state")
+    decode_oauth2_state.return_value = state
 
     mocker.patch("superset.databases.api.render_template", return_value="OK")
 
@@ -635,12 +785,13 @@ def test_oauth2_happy_path(
         response = client.get(
             "/api/v1/database/oauth2/",
             query_string={
-                "state": encode_oauth2_state(state),
+                "state": "some%2Estate",
                 "code": "XXX",
             },
         )
 
     assert response.status_code == 200
+    decode_oauth2_state.assert_called_with("some%2Estate")
     get_oauth2_token.assert_called_with({"id": "one", "secret": "two"}, "XXX")
 
     token = db.session.query(DatabaseUserOAuth2Tokens).one()
@@ -665,7 +816,7 @@ def test_oauth2_permissions(
     from superset.databases.api import DatabaseRestApi
     from superset.models.core import Database, DatabaseUserOAuth2Tokens
 
-    DatabaseRestApi.datamodel._session = session
+    DatabaseRestApi.datamodel.session = session
 
     # create table for databases
     Database.metadata.create_all(session.get_bind())  # pylint: disable=no-member
@@ -690,12 +841,13 @@ def test_oauth2_permissions(
         "refresh_token": "ZZZ",
     }
 
-    state: OAuth2State = {
+    state = {
         "user_id": 1,
         "database_id": 1,
-        "tab_id": "42",
-        "default_redirect_uri": "http://localhost:8088/api/v1/oauth2/",
+        "tab_id": 42,
     }
+    decode_oauth2_state = mocker.patch("superset.databases.api.decode_oauth2_state")
+    decode_oauth2_state.return_value = state
 
     mocker.patch("superset.databases.api.render_template", return_value="OK")
 
@@ -703,12 +855,13 @@ def test_oauth2_permissions(
         response = client.get(
             "/api/v1/database/oauth2/",
             query_string={
-                "state": encode_oauth2_state(state),
+                "state": "some%2Estate",
                 "code": "XXX",
             },
         )
 
     assert response.status_code == 200
+    decode_oauth2_state.assert_called_with("some%2Estate")
     get_oauth2_token.assert_called_with({"id": "one", "secret": "two"}, "XXX")
 
     token = db.session.query(DatabaseUserOAuth2Tokens).one()
@@ -731,7 +884,7 @@ def test_oauth2_multiple_tokens(
     from superset.databases.api import DatabaseRestApi
     from superset.models.core import Database, DatabaseUserOAuth2Tokens
 
-    DatabaseRestApi.datamodel._session = session
+    DatabaseRestApi.datamodel.session = session
 
     # create table for databases
     Database.metadata.create_all(session.get_bind())  # pylint: disable=no-member
@@ -763,12 +916,13 @@ def test_oauth2_multiple_tokens(
         },
     ]
 
-    state: OAuth2State = {
+    state = {
         "user_id": 1,
         "database_id": 1,
-        "tab_id": "42",
-        "default_redirect_uri": "http://localhost:8088/api/v1/oauth2/",
+        "tab_id": 42,
     }
+    decode_oauth2_state = mocker.patch("superset.databases.api.decode_oauth2_state")
+    decode_oauth2_state.return_value = state
 
     mocker.patch("superset.databases.api.render_template", return_value="OK")
 
@@ -776,7 +930,7 @@ def test_oauth2_multiple_tokens(
         response = client.get(
             "/api/v1/database/oauth2/",
             query_string={
-                "state": encode_oauth2_state(state),
+                "state": "some%2Estate",
                 "code": "XXX",
             },
         )
@@ -785,7 +939,7 @@ def test_oauth2_multiple_tokens(
         response = client.get(
             "/api/v1/database/oauth2/",
             query_string={
-                "state": encode_oauth2_state(state),
+                "state": "some%2Estate",
                 "code": "XXX",
             },
         )

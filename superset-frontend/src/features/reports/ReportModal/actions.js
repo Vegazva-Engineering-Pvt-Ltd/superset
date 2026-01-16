@@ -17,8 +17,7 @@
  * under the License.
  */
 /* eslint camelcase: 0 */
-import { SupersetClient } from '@superset-ui/core';
-import { t } from '@apache-superset/core/ui';
+import { t, SupersetClient } from '@superset-ui/core';
 import rison from 'rison';
 import {
   addDangerToast,

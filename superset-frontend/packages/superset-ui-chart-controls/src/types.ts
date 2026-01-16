@@ -69,7 +69,7 @@ export interface Dataset {
   columns: ColumnMeta[];
   metrics: Metric[];
   column_formats: Record<string, string>;
-  currency_formats?: Record<string, Currency>;
+  currency_formats: Record<string, Currency>;
   verbose_map: Record<string, string>;
   main_dttm_col: string;
   // eg. ['["ds", true]', 'ds [asc]']
@@ -90,7 +90,6 @@ export interface Dataset {
   database?: Record<string, unknown>;
   normalize_columns?: boolean;
   always_filter_main_dttm?: boolean;
-  extra?: object | string;
 }
 
 export interface ControlPanelState {
@@ -162,7 +161,6 @@ export type InternalControlType =
   | 'DatasourceControl'
   | 'DateFilterControl'
   | 'FixedOrMetricControl'
-  | 'ColorBreakpointsControl'
   | 'HiddenControl'
   | 'SelectAsyncControl'
   | 'SelectControl'
@@ -190,7 +188,7 @@ export type InternalControlType =
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ControlType = InternalControlType | ComponentType<any>;
 
-export type TabOverride = 'data' | 'customize' | 'matrixify' | boolean;
+export type TabOverride = 'data' | 'customize' | boolean;
 
 /**
  * Control config specifying how chart controls appear in the control panel, all
@@ -303,7 +301,7 @@ export interface FilterOption<T extends SelectOption> {
   data: T;
 }
 
-// Ref: superset-frontend/@superset-ui/core/components/Select/SupersetStyledSelect.tsx
+// Ref: superset-frontend/src/components/Select/SupersetStyledSelect.tsx
 export interface SelectControlConfig<
   O extends SelectOption = SelectOption,
   T extends SelectControlType = SelectControlType,
@@ -317,7 +315,7 @@ export interface SelectControlConfig<
   optionRenderer?: (option: O) => ReactNode;
   valueRenderer?: (option: O) => ReactNode;
   filterOption?:
-    | ((option: FilterOption<O>, rawInput: string) => boolean)
+    | ((option: FilterOption<O>, rawInput: string) => Boolean)
     | null;
 }
 
@@ -458,14 +456,6 @@ export enum Comparator {
   BetweenOrEqual = '≤ x ≤',
   BetweenOrLeftEqual = '≤ x <',
   BetweenOrRightEqual = '< x ≤',
-  BeginsWith = 'begins with',
-  EndsWith = 'ends with',
-  Containing = 'containing',
-  NotContaining = 'not containing',
-  IsTrue = 'is true',
-  IsFalse = 'is false',
-  IsNull = 'is null',
-  IsNotNull = 'is not null',
 }
 
 export const MultipleValueComparators = [
@@ -477,23 +467,16 @@ export const MultipleValueComparators = [
 
 export type ConditionalFormattingConfig = {
   operator?: Comparator;
-  targetValue?: number | string;
+  targetValue?: number;
   targetValueLeft?: number;
   targetValueRight?: number;
   column?: string;
   colorScheme?: string;
-  toAllRow?: boolean;
-  toTextColor?: boolean;
-  useGradient?: boolean;
 };
 
 export type ColorFormatters = {
   column: string;
-  toAllRow?: boolean;
-  toTextColor?: boolean;
-  getColorFromValue: (
-    value: number | string | boolean | null,
-  ) => string | undefined;
+  getColorFromValue: (value: number) => string | undefined;
 }[];
 
 export default {};

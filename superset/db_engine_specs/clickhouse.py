@@ -20,9 +20,8 @@ import logging
 import re
 from datetime import datetime
 from typing import Any, cast, TYPE_CHECKING
-from urllib import parse
 
-from flask import current_app as app
+from flask import current_app
 from flask_babel import gettext as __
 from marshmallow import fields, Schema
 from marshmallow.validate import Range
@@ -41,7 +40,7 @@ from superset.db_engine_specs.exceptions import SupersetDBAPIDatabaseError
 from superset.errors import ErrorLevel, SupersetError, SupersetErrorType
 from superset.extensions import cache_manager
 from superset.utils.core import GenericDataType
-from superset.utils.hashing import hash_from_str
+from superset.utils.hashing import md5_sha_from_str
 from superset.utils.network import is_hostname_valid, is_port_open
 
 if TYPE_CHECKING:
@@ -54,7 +53,6 @@ class ClickHouseBaseEngineSpec(BaseEngineSpec):
     """Shared engine spec for ClickHouse."""
 
     time_groupby_inline = True
-    supports_multivalues_insert = True
 
     _time_grain_expressions = {
         None: "{col}",
@@ -248,7 +246,7 @@ try:
     )
     set_setting(
         "product_name",
-        f"superset/{app.config.get('VERSION_STRING', 'dev')}",
+        f"superset/{current_app.config.get('VERSION_STRING', 'dev')}",
     )
 except ImportError:  # ClickHouse Connect not installed, do nothing
     pass
@@ -268,8 +266,6 @@ class ClickHouseConnectEngineSpec(BasicParametersMixin, ClickHouseEngineSpec):
     )
     parameters_schema = ClickHouseParametersSchema()
     encryption_parameters = {"secure": "true"}
-
-    supports_dynamic_schema = True
 
     @classmethod
     def get_dbapi_exception_mapping(cls) -> dict[type[Exception], type[Exception]]:
@@ -417,16 +413,4 @@ class ClickHouseConnectEngineSpec(BasicParametersMixin, ClickHouseEngineSpec):
         :param label: Expected expression label
         :return: Conditionally mutated label
         """
-        return f"{label}_{hash_from_str(label)[:6]}"
-
-    @classmethod
-    def adjust_engine_params(
-        cls,
-        uri: URL,
-        connect_args: dict[str, Any],
-        catalog: str | None = None,
-        schema: str | None = None,
-    ) -> tuple[URL, dict[str, Any]]:
-        if schema:
-            uri = uri.set(database=parse.quote(schema, safe=""))
-        return uri, connect_args
+        return f"{label}_{md5_sha_from_str(label)[:6]}"

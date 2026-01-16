@@ -16,9 +16,9 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { t } from '@apache-superset/core';
+import { t } from '../translation';
 
-export default function validateMaxValue(v: unknown, max: number) {
+export default function validateMaxValue(v: unknown, max: Number) {
   if (Number(v) > +max) {
     return t('Value cannot exceed %s', max);
   }

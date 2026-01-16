@@ -22,29 +22,34 @@ import AdhocFilterControl from '.';
 import AdhocFilter from '../AdhocFilter';
 import { Clauses, ExpressionTypes } from '../types';
 
-interface TestProps {
+interface Column {
+  column_name: string;
+  type: string;
+}
+
+interface Database {
+  id: number;
+}
+
+interface Datasource {
+  type: string;
+  database: Database;
+  schema: string;
+  datasource_name: string;
+}
+
+interface Props {
   name: string;
   label: string;
   value: AdhocFilter[];
-  datasource: {
-    type: string;
-    database: { id: number };
-    schema: string;
-    datasource_name: string;
-    [key: string]: unknown;
-  };
-  columns: Array<{
-    column_name: string;
-    type?: string;
-    [key: string]: unknown;
-  }>;
+  datasource: Datasource;
+  columns: Column[];
   onChange: jest.Mock;
   sections: string[];
   operators: string[];
-  [key: string]: unknown;
 }
 
-const createProps = (): TestProps => ({
+const createProps = (): Props => ({
   name: 'filter_control',
   label: 'Filters',
   value: [],
@@ -63,20 +68,13 @@ const createProps = (): TestProps => ({
   operators: ['==', '>', '<'],
 });
 
-const renderComponent = (props: Partial<TestProps> = {}) =>
-  render(
-    <AdhocFilterControl
-      {...(createProps() as Record<string, unknown>)}
-      {...props}
-    />,
-    {
-      useDnd: true,
-    },
-  );
+const renderComponent = (props: Partial<Props> = {}) =>
+  render(<AdhocFilterControl {...createProps()} {...props} />, {
+    useDnd: true,
+  });
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
 describe('AdhocFilterControl', () => {
-  test('should render with default props', () => {
+  it('should render with default props', () => {
     renderComponent();
     expect(screen.getByText('Add filter')).toBeInTheDocument();
     expect(screen.getByTestId('adhoc-filter-control')).toBeInTheDocument();
@@ -113,13 +111,13 @@ describe('AdhocFilterControl', () => {
     expect(onChange).toHaveBeenCalledWith([]);
   });
 
-  test('should show add filter button when no filters exist', () => {
+  it('should show add filter button when no filters exist', () => {
     renderComponent();
     const addButton = screen.getByTestId('add-filter-button');
     expect(addButton).toBeInTheDocument();
   });
 
-  test('should handle partition column data', async () => {
+  it('should handle partition column data', async () => {
     const mockPartitionColumn = 'date_column';
     const mockResponse = {
       partitions: {

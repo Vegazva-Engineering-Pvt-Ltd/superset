@@ -27,25 +27,26 @@ import {
 } from 'spec/helpers/testing-library';
 import TablePreview from '.';
 
-jest.mock('src/components/FilterableTable', () => ({
-  __esModule: true,
-  FilterableTable: ({ data }: { data: Record<string, any>[] }) => (
-    <div>
-      {data.map((record, i) => (
-        <div key={i} data-test="mock-record-row">
-          {JSON.stringify(record)}
-        </div>
-      ))}
-    </div>
-  ),
-}));
+jest.mock(
+  'src/components/FilterableTable',
+  () =>
+    ({ data }: { data: Record<string, any>[] }) => (
+      <div>
+        {data.map((record, i) => (
+          <div key={i} data-test="mock-record-row">
+            {JSON.stringify(record)}
+          </div>
+        ))}
+      </div>
+    ),
+);
 jest.mock(
   'react-virtualized-auto-sizer',
   () =>
     ({ children }: { children: (params: { height: number }) => ReactChild }) =>
       children({ height: 500 }),
 );
-jest.mock('@superset-ui/core/components/IconTooltip', () => ({
+jest.mock('src/components/IconTooltip', () => ({
   IconTooltip: ({
     onClick,
     tooltip,
@@ -135,33 +136,34 @@ test('renders preview', async () => {
   );
 });
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
 describe('table actions', () => {
   test('refreshes table metadata when triggered', async () => {
-    const { getByRole } = render(<TablePreview {...mockedProps} />, {
+    const { getByRole, getByText } = render(<TablePreview {...mockedProps} />, {
       useRedux: true,
       initialState,
     });
     await waitFor(() =>
       expect(fetchMock.calls(getTableMetadataEndpoint)).toHaveLength(1),
     );
-    const refreshButton = getByRole('button', { name: 'sync' });
-    fireEvent.click(refreshButton);
+    const menuButton = getByRole('button', { name: /Table actions/i });
+    fireEvent.click(menuButton);
+    fireEvent.click(getByText('Refresh table schema'));
     await waitFor(() =>
       expect(fetchMock.calls(getTableMetadataEndpoint)).toHaveLength(2),
     );
   });
 
   test('shows CREATE VIEW statement', async () => {
-    const { getByRole } = render(<TablePreview {...mockedProps} />, {
+    const { getByRole, getByText } = render(<TablePreview {...mockedProps} />, {
       useRedux: true,
       initialState,
     });
     await waitFor(() =>
       expect(fetchMock.calls(getTableMetadataEndpoint)).toHaveLength(1),
     );
-    const viewButton = getByRole('button', { name: 'eye' });
-    fireEvent.click(viewButton);
+    const menuButton = getByRole('button', { name: /Table actions/i });
+    fireEvent.click(menuButton);
+    fireEvent.click(getByText('Show CREATE VIEW statement'));
     await waitFor(() =>
       expect(
         screen.queryByRole('dialog', { name: 'CREATE VIEW statement' }),

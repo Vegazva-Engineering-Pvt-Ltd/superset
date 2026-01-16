@@ -16,23 +16,21 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { TreeTransformedProps } from './types';
+import { EchartsProps } from '../types';
 import Echart from '../components/Echart';
 
-export default function EchartsTree({
+export default function EchartsGraph({
   echartOptions,
   height,
   refs,
   width,
-  formData,
-}: TreeTransformedProps) {
+}: EchartsProps) {
   return (
     <Echart
       refs={refs}
       height={height}
       width={width}
       echartOptions={echartOptions}
-      vizType={formData.vizType}
     />
   );
 }

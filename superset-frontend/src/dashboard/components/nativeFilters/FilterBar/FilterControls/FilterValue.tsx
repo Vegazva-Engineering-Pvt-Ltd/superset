@@ -26,7 +26,6 @@ import {
   useState,
 } from 'react';
 
-import { t } from '@apache-superset/core';
 import {
   ChartDataResponseResult,
   Behavior,
@@ -36,28 +35,26 @@ import {
   getChartMetadataRegistry,
   JsonObject,
   QueryFormData,
+  styled,
   SuperChart,
+  t,
   ClientErrorObject,
   getClientErrorObject,
-  isChartCustomization,
 } from '@superset-ui/core';
-import { styled } from '@apache-superset/core/ui';
 import { useDispatch, useSelector } from 'react-redux';
 import { isEqual, isEqualWith } from 'lodash';
 import { getChartDataRequest } from 'src/components/Chart/chartAction';
-import { ErrorAlert, ErrorMessageWithStackTrace } from 'src/components';
-import { Loading, Constants } from '@superset-ui/core/components';
+import Loading from 'src/components/Loading';
+import ErrorMessageWithStackTrace from 'src/components/ErrorMessage/ErrorMessageWithStackTrace';
 import { waitForAsyncData } from 'src/middleware/asyncEvent';
 import { FilterBarOrientation, RootState } from 'src/dashboard/types';
 import {
   onFiltersRefreshSuccess,
   setDirectPathToChild,
 } from 'src/dashboard/actions/dashboardState';
-import {
-  setHoveredChartCustomization,
-  unsetHoveredChartCustomization,
-} from 'src/dashboard/actions/nativeFilters';
 import { RESPONSIVE_WIDTH } from 'src/filters/components/common';
+import { FAST_DEBOUNCE } from 'src/constants';
+import ErrorAlert from 'src/components/ErrorMessage/ErrorAlert';
 import { dispatchHoverAction, dispatchFocusAction } from './utils';
 import { FilterControlProps } from './types';
 import { getFormData } from '../../utils';
@@ -67,15 +64,7 @@ import { useFilterOutlined } from '../useFilterOutlined';
 const HEIGHT = 32;
 
 // Overrides superset-ui height with min-height
-const StyledDiv = styled.div<{
-  orientation: FilterBarOrientation;
-  overflow: boolean;
-}>`
-  padding-bottom: ${({ theme, orientation, overflow }) =>
-    orientation === FilterBarOrientation.Horizontal && !overflow
-      ? 0
-      : (theme?.sizeUnit ?? 4)}px;
-
+const StyledDiv = styled.div`
   & > div {
     height: auto !important;
     min-height: ${HEIGHT}px;
@@ -83,6 +72,7 @@ const StyledDiv = styled.div<{
 `;
 
 const queriesDataPlaceholder = [{ data: [{}] }];
+const behaviors = [Behavior.NativeFilter];
 
 const useShouldFilterRefresh = () => {
   const isDashboardRefreshing = useSelector<RootState, boolean>(
@@ -96,9 +86,7 @@ const useShouldFilterRefresh = () => {
   return !isDashboardRefreshing && isFilterRefreshing;
 };
 
-export type FilterValueProps = FilterControlProps;
-
-const FilterValue: FC<FilterValueProps> = ({
+const FilterValue: FC<FilterControlProps> = ({
   dataMaskSelected,
   filter,
   onFilterSelectionChange,
@@ -109,24 +97,11 @@ const FilterValue: FC<FilterValueProps> = ({
   orientation = FilterBarOrientation.Vertical,
   overflow = false,
   validateStatus,
-  clearAllTrigger,
-  onClearAllComplete,
 }) => {
-  const { id, targets, filterType } = filter;
-  const isCustomization = isChartCustomization(filter);
-  const adhocFilters = isCustomization ? undefined : filter.adhoc_filters;
-  const timeRange = isCustomization ? undefined : filter.time_range;
-  const granularitySqla = isCustomization ? undefined : filter.granularity_sqla;
+  const { id, targets, filterType, adhoc_filters, time_range } = filter;
   const metadata = getChartMetadataRegistry().get(filterType);
   const dependencies = useFilterDependencies(id, dataMaskSelected);
   const shouldRefresh = useShouldFilterRefresh();
-
-  const behaviors = useMemo(
-    () => [
-      isCustomization ? Behavior.ChartCustomization : Behavior.NativeFilter,
-    ],
-    [isCustomization],
-  );
   const [state, setState] = useState<ChartDataResponseResult[]>([]);
   const dashboardId = useSelector<RootState, number>(
     state => state.dashboardInfo.id,
@@ -139,12 +114,12 @@ const FilterValue: FC<FilterValueProps> = ({
   const [ownState, setOwnState] = useState<JsonObject>({});
   const [inViewFirstTime, setInViewFirstTime] = useState(inView);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [target] = targets || [];
+  const [target] = targets;
   const {
     datasetId,
     column = {},
-  }: Partial<{ datasetId: number; column: { name?: string } }> = target || {};
-  const groupby = column?.name;
+  }: Partial<{ datasetId: number; column: { name?: string } }> = target;
+  const { name: groupby } = column;
   const hasDataSource = !!datasetId;
   const [isLoading, setIsLoading] = useState<boolean>(hasDataSource);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -175,40 +150,11 @@ const FilterValue: FC<FilterValueProps> = ({
       datasetId,
       dependencies,
       groupby,
-      adhoc_filters: adhocFilters,
-      time_range: timeRange,
-      granularity_sqla: granularitySqla,
+      adhoc_filters,
+      time_range,
       dashboardId,
     });
     const filterOwnState = filter.dataMask?.ownState || {};
-    if ((filter.cascadeParentIds ?? []).length) {
-      // Prevent unnecessary backend requests by validating parent filter selections first
-
-      let selectedParentFilterValueCounts = 0;
-
-      (filter.cascadeParentIds ?? []).forEach(pId => {
-        const extraFormData = dataMaskSelected?.[pId]?.extraFormData;
-        if (extraFormData?.filters?.length) {
-          selectedParentFilterValueCounts += extraFormData.filters.length;
-        } else if (extraFormData?.time_range) {
-          selectedParentFilterValueCounts += 1;
-        }
-      });
-
-      // check if all parent filters with defaults have a value selected
-
-      let depsCount = dependencies.filters?.length ?? 0;
-
-      if (dependencies?.time_range) {
-        depsCount += 1;
-      }
-      if (selectedParentFilterValueCounts !== depsCount) {
-        // child filter should not request backend until it
-        // has all the required information from parent filters
-        return;
-      }
-    }
-
     // TODO: We should try to improve our useEffect hooks to depend more on
     // granular information instead of big objects that require deep comparison.
     const customizer = (
@@ -280,7 +226,6 @@ const FilterValue: FC<FilterValueProps> = ({
     hasDataSource,
     isRefreshing,
     shouldRefresh,
-    dataMaskSelected,
   ]);
 
   useEffect(() => {
@@ -289,7 +234,7 @@ const FilterValue: FC<FilterValueProps> = ({
         () => {
           inputRef?.current?.focus();
         },
-        overflow ? Constants.FAST_DEBOUNCE : 0,
+        overflow ? FAST_DEBOUNCE : 0,
       );
     }
   }, [inputRef, outlinedFilterId, lastUpdated, filter.id, overflow]);
@@ -300,39 +245,27 @@ const FilterValue: FC<FilterValueProps> = ({
   );
 
   const setFocusedFilter = useCallback(() => {
-    if (isCustomization) {
-      return;
-    }
+    // don't highlight charts in scope if filter was focused programmatically
     if (outlinedFilterId !== id) {
       dispatchFocusAction(dispatch, id);
     }
-  }, [dispatch, id, outlinedFilterId, isCustomization]);
+  }, [dispatch, id, outlinedFilterId]);
 
   const unsetFocusedFilter = useCallback(() => {
-    if (isCustomization) {
-      return;
-    }
     dispatchFocusAction(dispatch);
     if (outlinedFilterId === id) {
       dispatch(setDirectPathToChild([]));
     }
-  }, [dispatch, id, outlinedFilterId, isCustomization]);
+  }, [dispatch, id, outlinedFilterId]);
 
-  const setHoveredFilter = useCallback(() => {
-    if (isCustomization) {
-      dispatch(setHoveredChartCustomization(id));
-    } else {
-      dispatchHoverAction(dispatch, id);
-    }
-  }, [dispatch, id, isCustomization]);
-
-  const unsetHoveredFilter = useCallback(() => {
-    if (isCustomization) {
-      dispatch(unsetHoveredChartCustomization());
-    } else {
-      dispatchHoverAction(dispatch);
-    }
-  }, [dispatch, isCustomization]);
+  const setHoveredFilter = useCallback(
+    () => dispatchHoverAction(dispatch, id),
+    [dispatch, id],
+  );
+  const unsetHoveredFilter = useCallback(
+    () => dispatchHoverAction(dispatch),
+    [dispatch],
+  );
 
   const hooks = useMemo(
     () => ({
@@ -342,8 +275,6 @@ const FilterValue: FC<FilterValueProps> = ({
       setFocusedFilter,
       unsetFocusedFilter,
       setFilterActive,
-      clearAllTrigger,
-      onClearAllComplete,
     }),
     [
       setDataMask,
@@ -352,15 +283,13 @@ const FilterValue: FC<FilterValueProps> = ({
       unsetHoveredFilter,
       setFocusedFilter,
       unsetFocusedFilter,
-      clearAllTrigger,
-      onClearAllComplete,
     ],
   );
 
   const filterState = useMemo(
     () => ({
-      ...filter.dataMask?.filterState,
       validateStatus,
+      ...filter.dataMask?.filterState,
     }),
     [filter.dataMask?.filterState, validateStatus],
   );
@@ -391,13 +320,9 @@ const FilterValue: FC<FilterValueProps> = ({
   }
 
   return (
-    <StyledDiv
-      data-test="form-item-value"
-      orientation={orientation}
-      overflow={overflow}
-    >
+    <StyledDiv data-test="form-item-value">
       {isLoading ? (
-        <Loading position="inline-centered" size="s" muted />
+        <Loading position="inline-centered" />
       ) : (
         <SuperChart
           height={HEIGHT}

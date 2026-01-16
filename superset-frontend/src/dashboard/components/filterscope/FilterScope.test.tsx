@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { supersetTheme } from '@apache-superset/core/ui';
+import { supersetTheme } from '@superset-ui/core';
 import {
   cleanup,
   render,
@@ -168,9 +168,9 @@ function getCheckboxState(name: string): CheckboxState {
   const element = screen.getByRole('link', { name });
   const svgPath = getCheckboxIcon(element).children[1].children[0].children[0];
   const fill = svgPath.getAttribute('fill');
-  return fill === supersetTheme.colorPrimary
+  return fill === supersetTheme.colors.primary.base
     ? CHECKED
-    : fill === supersetTheme.colorTextSecondary
+    : fill === supersetTheme.colors.grayscale.light1
       ? INDETERMINATE
       : UNCHECKED;
 }

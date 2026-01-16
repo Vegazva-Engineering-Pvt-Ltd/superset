@@ -20,11 +20,9 @@ import {
   ControlSetItem,
   CustomControlConfig,
   sharedControls,
+  InfoTooltipWithTrigger,
 } from '@superset-ui/chart-controls';
-import { t } from '@apache-superset/core';
-import { validateNonEmpty } from '@superset-ui/core';
-import { useTheme } from '@apache-superset/core/ui';
-import { InfoTooltip, SafeMarkdown } from '@superset-ui/core/components';
+import { t, validateNonEmpty, useTheme, SafeMarkdown } from '@superset-ui/core';
 import { CodeEditor } from '../../components/CodeEditor/CodeEditor';
 import { ControlHeader } from '../../components/ControlHeader/controlHeader';
 import { debounceFunc } from '../../consts';
@@ -72,8 +70,8 @@ ${helperDescriptions
       <ControlHeader>
         <div>
           {props.label}
-          <InfoTooltip
-            iconStyle={{ marginLeft: theme.sizeUnit }}
+          <InfoTooltipWithTrigger
+            iconsStyle={{ marginLeft: theme.gridUnit }}
             tooltip={<SafeMarkdown source={helpersTooltipContent} />}
           />
         </div>

@@ -16,8 +16,11 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { DataRecord, TimeseriesDataRecord } from '@superset-ui/core';
-import { SupersetTheme } from '@apache-superset/core/ui';
+import {
+  DataRecord,
+  SupersetTheme,
+  TimeseriesDataRecord,
+} from '@superset-ui/core';
 import { RenderFunction } from 'ol/layer/Layer';
 import { Extent } from 'ol/extent';
 import Source from 'ol/source/Source';
@@ -192,7 +195,6 @@ export type ChartLayerOptions = {
   map?: Map | null | undefined;
   render?: RenderFunction | undefined;
   properties?: { [x: string]: any } | undefined;
-  locale: string;
 };
 
 export type CartodiagramPluginConstructorOpts = {
@@ -205,5 +207,4 @@ export type ChartWrapperProps = {
   width: number;
   height: number;
   chartConfig: ChartConfigFeature;
-  locale: string;
 };

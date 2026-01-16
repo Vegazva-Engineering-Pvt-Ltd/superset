@@ -38,11 +38,11 @@ import fetchMock from 'fetch-mock';
 import { render, act } from 'spec/helpers/testing-library';
 import ToastContainer from 'src/components/MessageToasts/ToastContainer';
 import { initialState, defaultQueryEditor } from 'src/SqlLab/fixtures';
-import { logging } from '@apache-superset/core';
+import { logging } from '@superset-ui/core';
 import EditorAutoSync, { INTERVAL } from '.';
 
-jest.mock('@apache-superset/core', () => ({
-  ...jest.requireActual('@apache-superset/core'),
+jest.mock('@superset-ui/core', () => ({
+  ...jest.requireActual('@superset-ui/core'),
   logging: {
     warn: jest.fn(),
   },

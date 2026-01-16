@@ -8,11 +8,11 @@ version: 1
 
 ## CORS
 
+To configure CORS, or cross-origin resource sharing, the following dependency must be installed:
 
-:::note
-In Superset versions prior to `5.x` you have to install to install `flask-cors` with `pip install flask-cors` to enable CORS support.
-:::
-
+```python
+pip install apache-superset[cors]
+```
 
 The following keys in `superset_config.py` can be specified to configure CORS:
 
@@ -51,20 +51,8 @@ Restart Superset for this configuration change to take effect.
 
 #### Making a Dashboard Public
 
-There are two approaches to making dashboards publicly accessible:
-
-**Option 1: Dataset-based access (simpler)**
-1. Set `PUBLIC_ROLE_LIKE = "Public"` in `superset_config.py`
-2. Grant the Public role access to the relevant datasets (Menu → Security → List Roles → Public)
-3. All published dashboards using those datasets become visible to anonymous users
-
-**Option 2: Dashboard-level access (selective control)**
-1. Set `PUBLIC_ROLE_LIKE = "Public"` in `superset_config.py`
-2. Add the `'DASHBOARD_RBAC': True` [Feature Flag](https://github.com/apache/superset/blob/master/RESOURCES/FEATURE_FLAGS.md)
-3. Edit each dashboard's properties and add the "Public" role
-4. Only dashboards with the Public role explicitly assigned are visible to anonymous users
-
-See the [Public role documentation](/docs/security/security#public) for more details.
+1. Add the `'DASHBOARD_RBAC': True` [Feature Flag](https://github.com/apache/superset/blob/master/RESOURCES/FEATURE_FLAGS.md) to `superset_config.py`
+2. Add the `Public` role to your dashboard as described [here](https://superset.apache.org/docs/using-superset/creating-your-first-dashboard/#manage-access-to-dashboards)
 
 #### Embedding a Public Dashboard
 
@@ -150,4 +138,4 @@ of your additional middleware classes.
 
 For example, to use `AUTH_REMOTE_USER` from behind a proxy server like nginx, you have to add a
 simple middleware class to add the value of `HTTP_X_PROXY_REMOTE_USER` (or any other custom header
-from the proxy) to Gunicorn’s `REMOTE_USER` environment variable.
+from the proxy) to Gunicorn’s `REMOTE_USER` environment variable:

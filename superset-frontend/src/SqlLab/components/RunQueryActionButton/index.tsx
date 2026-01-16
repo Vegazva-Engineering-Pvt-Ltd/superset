@@ -18,11 +18,11 @@
  */
 import { useMemo, FC, ReactElement } from 'react';
 
-import { t } from '@apache-superset/core';
-import { styled, useTheme, SupersetTheme } from '@apache-superset/core/ui';
+import { t, styled, useTheme } from '@superset-ui/core';
 
-import { Button, DropdownButton } from '@superset-ui/core/components';
-import { IconType, Icons } from '@superset-ui/core/components/Icons';
+import Button from 'src/components/Button';
+import Icons from 'src/components/Icons';
+import { DropdownButton } from 'src/components/DropdownButton';
 import { detectOS } from 'src/utils/common';
 import { QueryButtonProps } from 'src/SqlLab/types';
 import useQueryEditor from 'src/SqlLab/hooks/useQueryEditor';
@@ -33,65 +33,67 @@ import {
 import useLogAction from 'src/logger/useLogAction';
 
 export interface RunQueryActionButtonProps {
-  compactMode?: boolean;
   queryEditorId: string;
+  allowAsync: boolean;
   queryState?: string;
-  runQuery: () => void;
+  runQuery: (c?: boolean) => void;
   stopQuery: () => void;
   overlayCreateAsMenu: ReactElement | null;
 }
 
-const buildTextAndIcon = (
+const buildText = (
   shouldShowStopButton: boolean,
   selectedText: string | undefined,
-  theme: SupersetTheme,
-): { text: string; icon?: IconType } => {
-  let text = t('Run');
-  let icon: IconType | undefined = <Icons.CaretRightOutlined />;
-  if (selectedText) {
-    text = t('Run selection');
-    icon = <Icons.StepForwardOutlined />;
-  }
+): string | JSX.Element => {
   if (shouldShowStopButton) {
-    text = t('Stop');
-    icon = <Icons.Square iconColor={theme.colorIcon} />;
+    return (
+      <>
+        <i className="fa fa-stop" /> {t('Stop')}
+      </>
+    );
   }
-  return {
-    text,
-    icon,
-  };
+  if (selectedText) {
+    return t('Run selection');
+  }
+  return t('Run');
 };
 
 const onClick = (
-  isStopAction: boolean,
-  runQuery: () => void = () => undefined,
+  shouldShowStopButton: boolean,
+  allowAsync: boolean,
+  runQuery: (c?: boolean) => void = () => undefined,
   stopQuery = () => {},
   logAction: (name: string, payload: Record<string, any>) => void,
 ): void => {
-  const eventName = isStopAction
+  const eventName = shouldShowStopButton
     ? LOG_ACTIONS_SQLLAB_STOP_QUERY
     : LOG_ACTIONS_SQLLAB_RUN_QUERY;
 
   logAction(eventName, { shortcut: false });
-  if (isStopAction) return stopQuery();
-  runQuery();
+  if (shouldShowStopButton) return stopQuery();
+  if (allowAsync) {
+    return runQuery(true);
+  }
+  return runQuery(false);
 };
 
 const StyledButton = styled.span`
   button {
     line-height: 13px;
-    min-width: auto !important;
-    padding: 0 ${({ theme }) => theme.sizeUnit * 3}px 0
-      ${({ theme }) => theme.sizeUnit * 2}px;
-
+    // this is to over ride a previous transition built into the component
+    transition: background-color 0ms;
+    &:last-of-type {
+      margin-right: ${({ theme }) => theme.gridUnit * 2}px;
+    }
     span[name='caret-down'] {
       display: flex;
-      margin-left: ${({ theme }) => theme.sizeUnit * 1}px;
+      margin-left: ${({ theme }) => theme.gridUnit * 1}px;
     }
   }
 `;
 
 const RunQueryActionButton = ({
+  allowAsync = false,
   queryEditorId,
   queryState,
   overlayCreateAsMenu,
@@ -127,17 +129,12 @@ const RunQueryActionButton = ({
     [userOS],
   );
 
-  const { text, icon } = useMemo(
-    () => buildTextAndIcon(shouldShowStopBtn, selectedText, theme),
-    [shouldShowStopBtn, selectedText, theme],
-  );
-
   return (
     <StyledButton>
       <ButtonComponent
         data-test="run-query-action"
         onClick={() =>
-          onClick(shouldShowStopBtn, runQuery, stopQuery, logAction)
+          onClick(shouldShowStopBtn, allowAsync, runQuery, stopQuery, logAction)
         }
         disabled={isDisabled}
         tooltip={
@@ -151,23 +148,22 @@ const RunQueryActionButton = ({
           ? {
               overlay: overlayCreateAsMenu,
               icon: (
-                <Icons.DownOutlined
+                <Icons.CaretDown
                   iconColor={
-                    isDisabled ? theme.colorTextDisabled : theme.colorIcon
+                    isDisabled
+                      ? theme.colors.grayscale.base
+                      : theme.colors.grayscale.light5
                   }
+                  name="caret-down"
                 />
               ),
-              type: 'primary',
-              danger: shouldShowStopBtn,
               trigger: 'click',
             }
           : {
-              buttonStyle: shouldShowStopBtn ? 'danger' : 'primary',
-              icon,
+              buttonStyle: shouldShowStopBtn ? 'warning' : 'primary',
             })}
       >
-        {overlayCreateAsMenu && <>{icon}</>}
-        {text}
+        {buildText(shouldShowStopBtn, selectedText)}
       </ButtonComponent>
     </StyledButton>
   );

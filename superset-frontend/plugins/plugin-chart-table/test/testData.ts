@@ -20,12 +20,12 @@ import {
   ChartDataResponseResult,
   ChartProps,
   DatasourceType,
+  GenericDataType,
   QueryMode,
+  supersetTheme,
   ComparisonType,
   VizType,
 } from '@superset-ui/core';
-import { supersetTheme } from '@apache-superset/core/ui';
-import { GenericDataType } from '@apache-superset/core/api/core';
 import { TableChartProps, TableChartFormData } from '../src/types';
 
 const basicFormData: TableChartFormData = {
@@ -75,7 +75,6 @@ const basicQueryResult: ChartDataResponseResult = {
   cache_key: null,
   cached_dttm: null,
   cache_timeout: null,
-  queried_dttm: null,
   data: [],
   colnames: [],
   coltypes: [],
@@ -350,52 +349,6 @@ const empty = {
   ],
 };
 
-const bigint = {
-  ...advanced,
-  queriesData: [
-    {
-      ...basicQueryResult,
-      colnames: ['name', 'id'],
-      coltypes: [GenericDataType.String, GenericDataType.Numeric],
-      data: [
-        {
-          name: 'Michael',
-          id: 4312,
-        },
-        {
-          name: 'John',
-          id: 1234567890123456789n,
-        },
-      ],
-    },
-  ],
-};
-
-const nameAndBoolean: TableChartProps = {
-  ...new ChartProps(basicChartProps),
-  queriesData: [
-    {
-      ...basicQueryResult,
-      colnames: ['name', 'is_adult'],
-      coltypes: [GenericDataType.String, GenericDataType.Boolean],
-      data: [
-        {
-          name: 'Alice',
-          is_adult: true,
-        },
-        {
-          name: 'Bob',
-          is_adult: false,
-        },
-        {
-          name: 'Carl',
-          is_adult: null,
-        },
-      ],
-    },
-  ],
-};
-
 export default {
   basic,
   advanced,
@@ -404,6 +357,4 @@ export default {
   comparisonWithConfig,
   empty,
   raw,
-  bigint,
-  nameAndBoolean,
 };

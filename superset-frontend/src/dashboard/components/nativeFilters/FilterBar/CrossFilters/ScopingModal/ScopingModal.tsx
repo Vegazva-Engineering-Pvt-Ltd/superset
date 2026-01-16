@@ -18,9 +18,8 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { t } from '@apache-superset/core';
-import { isDefined, NativeFilterScope } from '@superset-ui/core';
-import { Modal } from '@superset-ui/core/components';
+import { isDefined, NativeFilterScope, t } from '@superset-ui/core';
+import Modal from 'src/components/Modal';
 import {
   ChartConfiguration,
   RootState,
@@ -34,7 +33,6 @@ import { useChartIds } from 'src/dashboard/util/charts/useChartIds';
 import { saveChartConfiguration } from 'src/dashboard/actions/dashboardInfo';
 import { DEFAULT_CROSS_FILTER_SCOPING } from 'src/dashboard/constants';
 import { useChartLayoutItems } from 'src/dashboard/util/useChartLayoutItems';
-import { ModalTitleWithIcon } from 'src/components/ModalTitleWithIcon';
 import { ScopingModalContent } from './ScopingModalContent';
 import { NEW_CHART_SCOPING_ID } from './constants';
 
@@ -310,12 +308,11 @@ export const ScopingModal = ({
     <Modal
       onHide={closeModal}
       show={isVisible}
-      name={t('Cross-filtering scoping')}
-      title={<ModalTitleWithIcon title={t('Cross-filtering scoping')} />}
+      title={t('Cross-filtering scoping')}
       onHandledPrimaryAction={saveScoping}
       primaryButtonName={t('Save')}
       responsive
-      destroyOnHidden
+      destroyOnClose
       bodyStyle={{
         padding: 0,
         height: 700,

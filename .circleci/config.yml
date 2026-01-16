@@ -1,0 +1,125 @@
+version: 2.1  
+orbs:
+  aws-ecr: circleci/aws-ecr@7.0.0
+  aws-cli: circleci/aws-cli@2.0.0
+executors:
+  default:
+    docker:
+    - image: alpine:latest 
+commands:
+  install_dependencies_dev:
+    steps:
+      - run: apk add openssh sshpass --no-cache
+
+  install_dependencies_qa:
+    steps:
+      - run: apk add openssh sshpass --no-cache    
+  
+  ssh_instance_dev:
+    steps:
+      - run:
+          name: SSH into remote instance and deploy the latest image from ECR
+          command: |
+            ssh -o StrictHostKeyChecking=no ec2-user@52.7.98.65 './AfterMarket-Dev-Superset-ssh.sh';           
+  ssh_instance_qa:
+    steps:
+      - run:
+          name: SSH into remote instance and deploy the latest image from ECR
+          command: |
+            ssh -o StrictHostKeyChecking=no ec2-user@98.84.0.175 './AfterMarket-QA-Superset-ssh.sh';
+jobs:
+  build-dev:
+    docker:
+      - image: docker:20.10.6
+    steps:
+      - setup_remote_docker
+      - checkout
+      - run:
+          name: Install AWS CLI
+          command: |
+            apk add --no-cache py3-pip
+            pip3 install awscli
+      - aws-cli/setup:
+          aws-access-key-id: AWS_DEV_ACCESS_KEY
+          aws-secret-access-key: AWS_DEV_SECRET_KEY
+          aws-region: AWS_REGION
+      - run:
+          name: docker build
+          command: |
+            docker build -t aftermarket-dev-superset -f Env/Dev/Dockerfile .
+      - run:
+          name: push
+          command: |
+            aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 841162708332.dkr.ecr.us-east-1.amazonaws.com
+            docker tag aftermarket-dev-superset:latest 841162708332.dkr.ecr.us-east-1.amazonaws.com/aftermarket-dev-superset:latest
+            docker push 841162708332.dkr.ecr.us-east-1.amazonaws.com/aftermarket-dev-superset:latest
+
+  deploy-dev:
+    executor: default
+    steps:
+      - install_dependencies_dev
+      - ssh_instance_dev
+
+  build-qa:
+    docker:
+      - image: docker:20.10.6
+    steps:
+      - setup_remote_docker
+      - checkout
+      - run:
+          name: Install AWS CLI
+          command: |
+            apk add --no-cache py3-pip
+            pip3 install awscli
+      - aws-cli/setup:
+          aws-access-key-id: AWS_QA_ACCESS_KEY
+          aws-secret-access-key: AWS_QA_SECRET_KEY
+          aws-region: AWS_REGION
+      - run:
+          name: docker build
+          command: |
+            docker build -t aftermarket-qa-superset -f Env/Qa/Dockerfile .
+      - run:
+          name: push
+          command: |
+            aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 841162708332.dkr.ecr.us-east-1.amazonaws.com
+            docker tag aftermarket-qa-cms:latest 841162708332.dkr.ecr.us-east-1.amazonaws.com/aftermarket-qa-superset:latest
+            docker push 841162708332.dkr.ecr.us-east-1.amazonaws.com/aftermarket-qa-superset:latest
+
+  deploy-qa:
+    executor: default
+    steps:
+      - install_dependencies_qa
+      - ssh_instance_qa
+
+workflows:
+  version: 2.1
+  build_and_deploy_dev:
+    jobs:
+    - build-dev:
+        filters:
+          branches:
+            only: development
+    - deploy-dev:
+         requires:
+            - build-dev
+         filters:
+           branches:
+             only: development
+
+  build_and_deploy_qa:
+    jobs:
+    - build-qa:
+        filters:
+          branches:
+            ignore: /.*/
+          tags:
+              only: /^v[0-9]+(\.[0-9]+)+(\.[0-9]+)-qa.*$/
+    - deploy-qa:
+         requires:
+            - build-qa
+         filters:
+           branches:
+             ignore: /.*/
+           tags:
+             only: /^v[0-9]+(\.[0-9]+)+(\.[0-9]+)-qa.*$/

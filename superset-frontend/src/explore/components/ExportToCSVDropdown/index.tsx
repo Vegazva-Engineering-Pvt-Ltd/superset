@@ -18,10 +18,10 @@
  */
 import { ReactChild, useCallback, Key } from 'react';
 
-import { t } from '@apache-superset/core';
-import { styled } from '@apache-superset/core/ui';
-import { Icons } from '@superset-ui/core/components/Icons';
-import { Dropdown } from '@superset-ui/core/components';
+import { t, styled } from '@superset-ui/core';
+import Icons from 'src/components/Icons';
+import { Dropdown } from 'src/components/Dropdown';
+import { Menu } from 'src/components/Menu';
 
 enum MenuKeys {
   ExportOriginal = 'export_original',
@@ -40,8 +40,8 @@ const MenuItemContent = styled.div`
   justify-content: space-between;
 
   span[role='img'] {
-    font-size: ${({ theme }) => theme.fontSizeLG}px;
-    margin-left: ${({ theme }) => theme.sizeUnit * 4}px;
+    font-size: ${({ theme }) => theme.typography.sizes.l}px;
+    margin-left: ${({ theme }) => theme.gridUnit * 4}px;
   }
 `;
 
@@ -69,30 +69,22 @@ export const ExportToCSVDropdown = ({
   return (
     <Dropdown
       trigger={['click']}
-      menu={{
-        onClick: handleMenuClick,
-        selectable: false,
-        items: [
-          {
-            key: MenuKeys.ExportOriginal,
-            label: (
-              <MenuItemContent>
-                {t('Original')}
-                <Icons.DownloadOutlined />
-              </MenuItemContent>
-            ),
-          },
-          {
-            key: MenuKeys.ExportPivoted,
-            label: (
-              <MenuItemContent>
-                {t('Pivoted')}
-                <Icons.DownloadOutlined />
-              </MenuItemContent>
-            ),
-          },
-        ],
-      }}
+      dropdownRender={() => (
+        <Menu onClick={handleMenuClick} selectable={false}>
+          <Menu.Item key={MenuKeys.ExportOriginal}>
+            <MenuItemContent>
+              {t('Original')}
+              <Icons.Download />
+            </MenuItemContent>
+          </Menu.Item>
+          <Menu.Item key={MenuKeys.ExportPivoted}>
+            <MenuItemContent>
+              {t('Pivoted')}
+              <Icons.Download />
+            </MenuItemContent>
+          </Menu.Item>
+        </Menu>
+      )}
     >
       {children}
     </Dropdown>

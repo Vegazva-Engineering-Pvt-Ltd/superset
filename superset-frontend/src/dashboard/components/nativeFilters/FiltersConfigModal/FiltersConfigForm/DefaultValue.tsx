@@ -16,15 +16,16 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { FC, useMemo } from 'react';
-import { t } from '@apache-superset/core';
+import { FC } from 'react';
 import {
   Behavior,
   SetDataMaskHook,
   SuperChart,
   AppSection,
+  t,
 } from '@superset-ui/core';
-import { Loading, type FormInstance } from '@superset-ui/core/components';
+import { FormInstance } from 'src/components';
+import Loading from 'src/components/Loading';
 import { NativeFiltersForm } from '../types';
 import { getFormData } from '../../utils';
 import {
@@ -54,26 +55,28 @@ const DefaultValue: FC<DefaultValueProps> = ({
 }) => {
   const formFilter = form.getFieldValue('filters')?.[filterId];
   const queriesData = formFilter?.defaultValueQueriesData;
-  const chartType = formFilter?.filterType;
-  const isTimeFilter = formFilter?.filterType === 'filter_time';
-  const hasQueriesData = queriesData && queriesData.length > 0;
-  const emptyQueriesData = useMemo(() => [{ data: [{}] }], []);
   const loading = hasDataset && queriesData === null;
   const value = formFilter?.defaultDataMask?.filterState?.value;
   const isMissingRequiredValue =
     hasDefaultValue && (value === null || value === undefined);
-
   return loading ? (
     <Loading position="inline-centered" />
   ) : (
     <SuperChart
       height={INPUT_HEIGHT}
-      width={isTimeFilter ? TIME_FILTER_INPUT_WIDTH : INPUT_WIDTH}
+      width={
+        formFilter?.filterType === 'filter_time'
+          ? TIME_FILTER_INPUT_WIDTH
+          : INPUT_WIDTH
+      }
       appSection={AppSection.FilterConfigModal}
       behaviors={[Behavior.NativeFilter]}
       formData={formData}
-      queriesData={hasQueriesData ? queriesData : emptyQueriesData}
-      chartType={chartType}
+      // For charts that don't have datasource we need workaround for empty placeholder
+      queriesData={
+        hasDataset ? formFilter?.defaultValueQueriesData : [{ data: [{}] }]
+      }
+      chartType={formFilter?.filterType}
       hooks={{ setDataMask }}
       enableNoResults={enableNoResults}
       filterState={{

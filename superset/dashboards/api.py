@@ -22,16 +22,9 @@ from io import BytesIO
 from typing import Any, Callable, cast
 from zipfile import is_zipfile, ZipFile
 
-from flask import current_app, g, redirect, request, Response, send_file, url_for
+from flask import g, redirect, request, Response, send_file, url_for
 from flask_appbuilder import permission_name
-from flask_appbuilder.api import expose, merge_response_func, protect, rison, safe
-from flask_appbuilder.const import (
-    API_DESCRIPTION_COLUMNS_RIS_KEY,
-    API_LABEL_COLUMNS_RIS_KEY,
-    API_LIST_COLUMNS_RIS_KEY,
-    API_LIST_TITLE_RIS_KEY,
-    API_ORDER_COLUMNS_RIS_KEY,
-)
+from flask_appbuilder.api import expose, protect, rison, safe
 from flask_appbuilder.models.sqla.interface import SQLAInterface
 from flask_babel import gettext, ngettext
 from marshmallow import ValidationError
@@ -48,7 +41,6 @@ from superset.commands.dashboard.delete import (
 )
 from superset.commands.dashboard.exceptions import (
     DashboardAccessDeniedError,
-    DashboardChartCustomizationsUpdateFailedError,
     DashboardColorsConfigUpdateFailedError,
     DashboardCopyError,
     DashboardCreateFailedError,
@@ -65,7 +57,6 @@ from superset.commands.dashboard.importers.dispatcher import ImportDashboardsCom
 from superset.commands.dashboard.permalink.create import CreateDashboardPermalinkCommand
 from superset.commands.dashboard.unfave import DelFavoriteDashboardCommand
 from superset.commands.dashboard.update import (
-    UpdateDashboardChartCustomizationsCommand,
     UpdateDashboardColorsConfigCommand,
     UpdateDashboardCommand,
     UpdateDashboardNativeFiltersCommand,
@@ -91,7 +82,6 @@ from superset.dashboards.permalink.types import DashboardPermalinkState
 from superset.dashboards.schemas import (
     CacheScreenshotSchema,
     DashboardCacheScreenshotResponseSchema,
-    DashboardChartCustomizationsConfigUpdateSchema,
     DashboardColorsConfigUpdateSchema,
     DashboardCopySchema,
     DashboardDatasetSchema,
@@ -99,7 +89,6 @@ from superset.dashboards.schemas import (
     DashboardNativeFiltersConfigUpdateSchema,
     DashboardPostSchema,
     DashboardPutSchema,
-    DashboardScreenshotPostSchema,
     EmbeddedDashboardConfigSchema,
     EmbeddedDashboardResponseSchema,
     get_delete_ids_schema,
@@ -111,7 +100,6 @@ from superset.dashboards.schemas import (
     TabsPayloadSchema,
     thumbnail_query_schema,
 )
-from superset.exceptions import ScreenshotImageNotAvailableException
 from superset.extensions import event_logger
 from superset.models.dashboard import Dashboard
 from superset.models.embedded_dashboard import EmbeddedDashboard
@@ -123,7 +111,6 @@ from superset.tasks.thumbnails import (
 from superset.tasks.utils import get_current_user
 from superset.utils import json
 from superset.utils.core import parse_boolean_string
-from superset.utils.file import get_filename
 from superset.utils.pdf import build_pdf_from_screenshots
 from superset.utils.screenshots import (
     DashboardScreenshot,
@@ -139,7 +126,6 @@ from superset.views.base_api import (
     statsd_metrics,
     validate_feature_flags,
 )
-from superset.views.custom_tags_api_mixin import CustomTagsOptimizationMixin
 from superset.views.error_handling import handle_api_exception
 from superset.views.filters import (
     BaseFilterRelatedRoles,
@@ -171,54 +157,8 @@ def with_dashboard(
     return functools.update_wrapper(wraps, f)
 
 
-# Base columns (everything except tags)
-BASE_LIST_COLUMNS = [
-    "id",
-    "uuid",
-    "published",
-    "status",
-    "slug",
-    "url",
-    "thumbnail_url",
-    "certified_by",
-    "certification_details",
-    "changed_by.first_name",
-    "changed_by.last_name",
-    "changed_by.id",
-    "changed_by_name",
-    "changed_on_utc",
-    "changed_on_delta_humanized",
-    "created_on_delta_humanized",
-    "created_by.first_name",
-    "created_by.id",
-    "created_by.last_name",
-    "dashboard_title",
-    "owners.id",
-    "owners.first_name",
-    "owners.last_name",
-    "roles.id",
-    "roles.name",
-    "is_managed_externally",
-    "uuid",
-]
-
-# Full tags (current behavior - includes all tag types)
-FULL_TAG_LIST_COLUMNS = BASE_LIST_COLUMNS + [
-    "tags.id",
-    "tags.name",
-    "tags.type",
-]
-
-# Custom tags only
-CUSTOM_TAG_LIST_COLUMNS = BASE_LIST_COLUMNS + [
-    "custom_tags.id",
-    "custom_tags.name",
-    "custom_tags.type",
-]
-
-
 # pylint: disable=too-many-public-methods
-class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
+class DashboardRestApi(BaseSupersetModelRestApi):
     datamodel = SQLAInterface(Dashboard)
 
     include_route_methods = RouteMethod.REST_MODEL_VIEW_CRUD_SET | {
@@ -240,7 +180,6 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
         "cache_dashboard_screenshot",
         "screenshot",
         "put_filters",
-        "put_chart_customizations",
         "put_colors",
     }
     resource_name = "dashboard"
@@ -249,83 +188,37 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
     class_permission_name = "Dashboard"
     method_permission_name = MODEL_API_RW_METHOD_PERMISSION_MAP
 
-    # Default list_columns (used if config not set)
-    list_columns = FULL_TAG_LIST_COLUMNS
-
-    def __init__(self) -> None:
-        # Configure custom tags optimization (mixin handles the logic)
-        self._setup_custom_tags_optimization(
-            config_key="DASHBOARD_LIST_CUSTOM_TAGS_ONLY",
-            full_columns=FULL_TAG_LIST_COLUMNS,
-            custom_columns=CUSTOM_TAG_LIST_COLUMNS,
-        )
-        super().__init__()
-
-    @expose("/", methods=("GET",))
-    @protect()
-    @safe
-    @permission_name("get")
-    @merge_response_func(
-        BaseSupersetModelRestApi.merge_order_columns, API_ORDER_COLUMNS_RIS_KEY
-    )
-    @merge_response_func(
-        BaseSupersetModelRestApi.merge_list_label_columns, API_LABEL_COLUMNS_RIS_KEY
-    )
-    @merge_response_func(
-        BaseSupersetModelRestApi.merge_description_columns,
-        API_DESCRIPTION_COLUMNS_RIS_KEY,
-    )
-    @merge_response_func(
-        BaseSupersetModelRestApi.merge_list_columns, API_LIST_COLUMNS_RIS_KEY
-    )
-    @merge_response_func(
-        BaseSupersetModelRestApi.merge_list_title, API_LIST_TITLE_RIS_KEY
-    )
-    @event_logger.log_this_with_context(
-        action=lambda self, *args, **kwargs: f"{self.__class__.__name__}.get_list",
-        log_to_statsd=False,
-    )
-    @handle_api_exception
-    def get_list(self, **kwargs: Any) -> Response:
-        """Get a list of dashboards.
-        ---
-        get:
-          summary: Get a list of dashboards
-          parameters:
-          - in: query
-            name: q
-            content:
-              application/json:
-                schema:
-                  $ref: '#/components/schemas/get_list_schema'
-          responses:
-            200:
-              description: Dashboards
-              content:
-                application/json:
-                  schema:
-                    type: object
-                    properties:
-                      ids:
-                        type: array
-                        items:
-                          type: integer
-                      count:
-                        type: integer
-                      result:
-                        type: array
-                        items:
-                          type: object
-            400:
-              $ref: '#/components/responses/400'
-            401:
-              $ref: '#/components/responses/401'
-            422:
-              $ref: '#/components/responses/422'
-            500:
-              $ref: '#/components/responses/500'
-        """
-        return super().get_list(**kwargs)
+    list_columns = [
+        "id",
+        "published",
+        "status",
+        "slug",
+        "url",
+        "thumbnail_url",
+        "certified_by",
+        "certification_details",
+        "changed_by.first_name",
+        "changed_by.last_name",
+        "changed_by.id",
+        "changed_by_name",
+        "changed_on_utc",
+        "changed_on_delta_humanized",
+        "created_on_delta_humanized",
+        "created_by.first_name",
+        "created_by.id",
+        "created_by.last_name",
+        "dashboard_title",
+        "owners.id",
+        "owners.first_name",
+        "owners.last_name",
+        "roles.id",
+        "roles.name",
+        "is_managed_externally",
+        "tags.id",
+        "tags.name",
+        "tags.type",
+        "uuid",
+    ]
 
     list_select_columns = list_columns + ["changed_on", "created_on", "changed_by_fk"]
     order_columns = [
@@ -346,7 +239,6 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
         "roles",
         "position_json",
         "css",
-        "theme_id",
         "json_metadata",
         "published",
     ]
@@ -357,13 +249,11 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
         "changed_by",
         "dashboard_title",
         "id",
-        "uuid",
         "owners",
         "published",
         "roles",
         "slug",
         "tags",
-        "uuid",
     )
     search_filters = {
         "dashboard_title": [DashboardTitleOrSlugFilter],
@@ -377,9 +267,6 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
     add_model_schema = DashboardPostSchema()
     edit_model_schema = DashboardPutSchema()
     update_filters_model_schema = DashboardNativeFiltersConfigUpdateSchema()
-    update_chart_customizations_model_schema = (
-        DashboardChartCustomizationsConfigUpdateSchema()
-    )
     update_colors_model_schema = DashboardColorsConfigUpdateSchema()
     chart_entity_response_schema = ChartEntityResponseSchema()
     dashboard_get_response_schema = DashboardGetResponseSchema()
@@ -423,7 +310,6 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
         TabsPayloadSchema,
         GetFavStarIdsSchema,
         EmbeddedDashboardResponseSchema,
-        DashboardScreenshotPostSchema,
     )
     apispec_parameter_schemas = {
         "get_delete_ids_schema": get_delete_ids_schema,
@@ -438,8 +324,8 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
         """Deterministic string representation of the API instance for etag_cache."""
         # pylint: disable=consider-using-f-string
         return "Superset.dashboards.api.DashboardRestApi@v{}{}".format(
-            current_app.config["VERSION_STRING"],
-            current_app.config["VERSION_SHA"],
+            self.appbuilder.app.config["VERSION_STRING"],
+            self.appbuilder.app.config["VERSION_SHA"],
         )
 
     @expose("/<id_or_slug>", methods=("GET",))
@@ -585,11 +471,7 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
         """  # noqa: E501
         try:
             tabs = DashboardDAO.get_tabs_for_dashboard(id_or_slug)
-            native_filters = DashboardDAO.get_native_filter_configuration(id_or_slug)
-
             result = self.tab_schema.dump(tabs)
-            result["native_filters"] = native_filters
-
             return self.response(200, result=result)
 
         except (TypeError, ValueError) as err:
@@ -871,90 +753,6 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
         except DashboardNativeFiltersUpdateFailedError as ex:
             logger.error(
                 "Error changing native filters for dashboard %s: %s",
-                self.__class__.__name__,
-                str(ex),
-                exc_info=True,
-            )
-            response = self.response_422(message=str(ex))
-        return response
-
-    @expose("/<pk>/chart_customizations", methods=("PUT",))
-    @protect()
-    @safe
-    @statsd_metrics
-    @event_logger.log_this_with_context(
-        action=lambda self,
-        *args,
-        **kwargs: f"{self.__class__.__name__}.put_chart_customizations",
-        log_to_statsd=False,
-    )
-    @requires_json
-    def put_chart_customizations(self, pk: int) -> Response:
-        """
-        Modify chart customizations configuration for a dashboard.
-        ---
-        put:
-          summary: Update chart customizations configuration for a dashboard.
-          parameters:
-          - in: path
-            schema:
-              type: integer
-            name: pk
-          requestBody:
-            description: Chart customizations configuration
-            required: true
-            content:
-              application/json:
-                schema:
-                  $ref: >-
-                    #/components/schemas/DashboardChartCustomizationsConfigUpdateSchema
-          responses:
-            200:
-              description: Dashboard chart customizations updated
-              content:
-                application/json:
-                  schema:
-                    type: object
-                    properties:
-                      result:
-                        type: array
-            400:
-              $ref: '#/components/responses/400'
-            401:
-              $ref: '#/components/responses/401'
-            403:
-              $ref: '#/components/responses/403'
-            404:
-              $ref: '#/components/responses/404'
-            422:
-              $ref: '#/components/responses/422'
-            500:
-              $ref: '#/components/responses/500'
-        """
-        try:
-            item = self.update_chart_customizations_model_schema.load(
-                request.json, partial=True
-            )
-        except ValidationError as error:
-            return self.response_400(message=error.messages)
-
-        try:
-            configuration = UpdateDashboardChartCustomizationsCommand(pk, item).run()
-            response = self.response(
-                200,
-                result=configuration,
-            )
-        except DashboardNotFoundError:
-            response = self.response_404()
-        except DashboardForbiddenError:
-            response = self.response_403()
-        except TagForbiddenError as ex:
-            response = self.response(403, message=str(ex))
-        except DashboardInvalidError as ex:
-            return self.response_422(message=ex.normalized_messages())
-        except DashboardChartCustomizationsUpdateFailedError as ex:
-            logger.error(
-                "Error changing chart customizations for dashboard %s: %s",
                 self.__class__.__name__,
                 str(ex),
                 exc_info=True,
@@ -1289,19 +1087,16 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
             "urlParams": payload.get("urlParams", []),
         }
 
-        # if the permalink key is provided, dashboard_state will be ignored
-        # else, create a permalink key from the dashboard_state
-        permalink_key = (
-            payload.get("permalinkKey", None)
-            or CreateDashboardPermalinkCommand(
-                dashboard_id=str(dashboard.id),
-                state=dashboard_state,
-            ).run()
-        )
+        permalink_key = CreateDashboardPermalinkCommand(
+            dashboard_id=str(dashboard.id),
+            state=dashboard_state,
+        ).run()
 
         dashboard_url = get_url_path("Superset.dashboard_permalink", key=permalink_key)
         screenshot_obj = DashboardScreenshot(dashboard_url, dashboard.digest)
-        cache_key = screenshot_obj.get_cache_key(window_size, thumb_size, permalink_key)
+        cache_key = screenshot_obj.get_cache_key(
+            window_size, thumb_size, dashboard_state
+        )
         image_url = get_url_path(
             "DashboardRestApi.screenshot", pk=dashboard.id, digest=cache_key
         )
@@ -1395,14 +1190,9 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
         # fetch the dashboard screenshot using the current user and cache if set
 
         if cache_payload := DashboardScreenshot.get_from_cache_key(digest):
-            try:
-                image = cache_payload.get_image()
-            except ScreenshotImageNotAvailableException:
+            image = cache_payload.get_image()
+            if not image:
                 return self.response_404()
-
-            filename = get_filename(
-                dashboard.dashboard_title or "screenshot", dashboard.id, skip_id=True
-            )
             if download_format == "pdf":
                 pdf_img = image.getvalue()
                 # Convert the screenshot to PDF
@@ -1411,18 +1201,13 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
                 return Response(
                     pdf_data,
                     mimetype="application/pdf",
-                    headers={
-                        "Content-Disposition": f'attachment; filename="{filename}.pdf"'
-                    },
+                    headers={"Content-Disposition": "inline; filename=dashboard.pdf"},
                     direct_passthrough=True,
                 )
             if download_format == "png":
                 return Response(
                     FileWrapper(image),
                     mimetype="image/png",
-                    headers={
-                        "Content-Disposition": f'attachment; filename="{filename}.png"'
-                    },
                     direct_passthrough=True,
                 )
         return self.response_404()
@@ -1518,7 +1303,6 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
                 current_user=current_user,
                 dashboard_id=dashboard.id,
                 force=False,
-                cache_key=cache_key,
             )
             return self.response(
                 202,
@@ -1530,36 +1314,8 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
             )
 
         self.incr_stats("from_cache", self.thumbnail.__name__)
-        try:
-            image = cache_payload.get_image()
-            # Validate the BytesIO object is properly initialized
-            if not image or not hasattr(image, "read"):
-                logger.warning(
-                    "Thumbnail image object is invalid for dashboard %s",
-                    str(dashboard.id),
-                )
-                return self.response_404()
-            # Additional validation: ensure the BytesIO has content
-            if image.getbuffer().nbytes == 0:
-                logger.warning(
-                    "Thumbnail image is empty for dashboard %s",
-                    str(dashboard.id),
-                )
-                return self.response_404()
-            # Reset position to ensure reading from start
-            image.seek(0)
-        except ScreenshotImageNotAvailableException:
-            return self.response_404()
-        except Exception as ex:  # pylint: disable=broad-except
-            logger.error(
-                "Error retrieving thumbnail for dashboard %s: %s",
-                str(dashboard.id),
-                str(ex),
-                exc_info=True,
-            )
-            return self.response_404()
         return Response(
-            FileWrapper(image),
+            FileWrapper(cache_payload.get_image()),
             mimetype="image/png",
             direct_passthrough=True,
         )

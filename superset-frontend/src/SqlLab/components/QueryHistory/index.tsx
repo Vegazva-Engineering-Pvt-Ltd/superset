@@ -20,15 +20,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { shallowEqual, useSelector } from 'react-redux';
 import { useInView } from 'react-intersection-observer';
 import { omit } from 'lodash';
-import { EmptyState, Skeleton } from '@superset-ui/core/components';
-import { t } from '@apache-superset/core';
-import { FeatureFlag, isFeatureEnabled } from '@superset-ui/core';
-import { styled, css } from '@apache-superset/core/ui';
+import { EmptyState } from 'src/components/EmptyState';
+import {
+  t,
+  styled,
+  css,
+  FeatureFlag,
+  isFeatureEnabled,
+} from '@superset-ui/core';
 import QueryTable from 'src/SqlLab/components/QueryTable';
 import { SqlLabRootState } from 'src/SqlLab/types';
 import { useEditorQueriesQuery } from 'src/hooks/apiResources/queries';
+import { Skeleton } from 'src/components';
 import useEffectEvent from 'src/hooks/useEffectEvent';
-import useQueryEditor from 'src/SqlLab/hooks/useQueryEditor';
 
 interface QueryHistoryProps {
   queryEditorId: string | number;
@@ -38,7 +42,7 @@ interface QueryHistoryProps {
 
 const StyledEmptyStateWrapper = styled.div`
   height: 100%;
-  .ant-empty-image img {
+  .antd5-empty-image img {
     margin-right: 28px;
   }
 
@@ -60,10 +64,6 @@ const QueryHistory = ({
   displayLimit,
   latestQueryId,
 }: QueryHistoryProps) => {
-  const { id, tabViewId } = useQueryEditor(String(queryEditorId), [
-    'tabViewId',
-  ]);
-  const editorId = tabViewId ?? id;
   const [ref, hasReachedBottom] = useInView({ threshold: 0 });
   const [pageIndex, setPageIndex] = useState(0);
   const queries = useSelector(
@@ -75,7 +75,7 @@ const QueryHistory = ({
     isLoading,
     isFetching,
   } = useEditorQueriesQuery(
-    { editorId, pageIndex },
+    { editorId: `${queryEditorId}`, pageIndex },
     {
       skip: !isFeatureEnabled(FeatureFlag.SqllabBackendPersistence),
     },
@@ -88,16 +88,12 @@ const QueryHistory = ({
               queries,
               data.result.map(({ id }) => id),
             ),
-            editorId,
+            queryEditorId,
           )
             .concat(data.result)
-            .sort((a, b) => {
-              const aTime = a.startDttm || 0;
-              const bTime = b.startDttm || 0;
-              return aTime - bTime;
-            })
-        : getEditorQueries(queries, editorId),
-    [queries, data, editorId],
+            .reverse()
+        : getEditorQueries(queries, queryEditorId),
+    [queries, data, queryEditorId],
   );
 
   const loadNext = useEffectEvent(() => {

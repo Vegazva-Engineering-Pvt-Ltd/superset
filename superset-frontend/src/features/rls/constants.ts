@@ -17,7 +17,7 @@
  * under the License.
  */
 
-import { t } from '@apache-superset/core';
+import { t } from '@superset-ui/core';
 
 export const FILTER_OPTIONS = [
   {

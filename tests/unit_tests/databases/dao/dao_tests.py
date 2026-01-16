@@ -54,9 +54,7 @@ def test_database_get_ssh_tunnel(session_with_data: Session) -> None:
     from superset.daos.database import DatabaseDAO
     from superset.databases.ssh_tunnel.models import SSHTunnel
 
-    database = DatabaseDAO.find_by_id(1, skip_base_filter=True)
-    assert database is not None
-    result = database.ssh_tunnel
+    result = DatabaseDAO.get_ssh_tunnel(1)
 
     assert result
     assert isinstance(result, SSHTunnel)
@@ -66,7 +64,6 @@ def test_database_get_ssh_tunnel(session_with_data: Session) -> None:
 def test_database_get_ssh_tunnel_not_found(session_with_data: Session) -> None:
     from superset.daos.database import DatabaseDAO
 
-    database = DatabaseDAO.find_by_id(2, skip_base_filter=True)
-    result = database.ssh_tunnel if database else None
+    result = DatabaseDAO.get_ssh_tunnel(2)
 
     assert result is None

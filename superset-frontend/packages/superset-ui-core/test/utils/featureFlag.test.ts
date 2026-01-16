@@ -16,63 +16,58 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import {
-  FeatureFlag,
-  initFeatureFlags,
-  isFeatureEnabled,
-} from '@superset-ui/core';
-import * as uiCore from '@apache-superset/core';
+import * as uiCore from '@superset-ui/core';
 
-test('initializes feature flags', () => {
+it('initializes feature flags', () => {
   Object.defineProperty(window, 'featureFlags', {
     value: undefined,
   });
-  initFeatureFlags();
+  uiCore.initFeatureFlags();
   expect(window.featureFlags).toEqual({});
 });
 
-test('initializes feature flags with predefined values', () => {
+it('initializes feature flags with predefined values', () => {
   Object.defineProperty(window, 'featureFlags', {
     value: undefined,
   });
   const featureFlags = {
     DRILL_BY: false,
   };
-  initFeatureFlags(featureFlags);
+  uiCore.initFeatureFlags(featureFlags);
   expect(window.featureFlags).toEqual(featureFlags);
 });
 
-test('does nothing if feature flags are already initialized', () => {
+it('does nothing if feature flags are already initialized', () => {
   const featureFlags = { DRILL_BY: false };
   Object.defineProperty(window, 'featureFlags', {
     value: featureFlags,
   });
-  initFeatureFlags({ DRILL_BY: true });
+  uiCore.initFeatureFlags({ DRILL_BY: true });
   expect(window.featureFlags).toEqual(featureFlags);
 });
 
-test('returns false and raises console error if feature flags have not been initialized', () => {
+it('returns false and raises console error if feature flags have not been initialized', () => {
   const logging = jest.spyOn(uiCore.logging, 'error');
   Object.defineProperty(window, 'featureFlags', {
     value: undefined,
   });
-  expect(isFeatureEnabled(FeatureFlag.DrillBy)).toEqual(false);
+  expect(uiCore.isFeatureEnabled(uiCore.FeatureFlag.DrillBy)).toEqual(false);
   expect(uiCore.logging.error).toHaveBeenCalled();
   expect(logging).toHaveBeenCalledWith('Failed to query feature flag DRILL_BY');
 });
 
-test('returns false for unset feature flag', () => {
+it('returns false for unset feature flag', () => {
   Object.defineProperty(window, 'featureFlags', {
     value: {},
   });
-  expect(isFeatureEnabled(FeatureFlag.DrillBy)).toEqual(false);
+  expect(uiCore.isFeatureEnabled(uiCore.FeatureFlag.DrillBy)).toEqual(false);
 });
 
-test('returns true for set feature flag', () => {
+it('returns true for set feature flag', () => {
   Object.defineProperty(window, 'featureFlags', {
     value: {
       DRILL_BY: true,
     },
   });
-  expect(isFeatureEnabled(FeatureFlag.DrillBy)).toEqual(true);
+  expect(uiCore.isFeatureEnabled(uiCore.FeatureFlag.DrillBy)).toEqual(true);
 });

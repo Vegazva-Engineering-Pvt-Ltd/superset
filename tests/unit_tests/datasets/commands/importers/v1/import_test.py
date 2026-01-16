@@ -17,7 +17,6 @@
 # pylint: disable=import-outside-toplevel, unused-argument, unused-import, invalid-name
 
 import copy
-import io
 import re
 import uuid
 from typing import Any
@@ -29,29 +28,25 @@ from flask_appbuilder.security.sqla.models import Role, User
 from pytest_mock import MockerFixture
 from sqlalchemy.orm.session import Session
 
-from superset import db, security_manager
+from superset import db
 from superset.commands.dataset.exceptions import (
     DatasetForbiddenDataURI,
 )
-from superset.commands.dataset.importers.v1.utils import (
-    import_dataset,
-    validate_data_uri,
-)
+from superset.commands.dataset.importers.v1.utils import validate_data_uri
 from superset.commands.exceptions import ImportFailedError
-from superset.connectors.sqla.models import SqlaTable, TableColumn
-from superset.datasets.schemas import ImportV1DatasetSchema
-from superset.models.core import Database
 from superset.utils import json
 from superset.utils.core import override_user
-from tests.integration_tests.fixtures.importexport import (
-    dataset_config as dataset_fixture,
-)
 
 
 def test_import_dataset(mocker: MockerFixture, session: Session) -> None:
     """
     Test importing a dataset.
     """
+    from superset import security_manager
+    from superset.commands.dataset.importers.v1.utils import import_dataset
+    from superset.connectors.sqla.models import SqlaTable
+    from superset.models.core import Database
+
     mocker.patch.object(security_manager, "can_access", return_value=True)
 
     engine = db.session.get_bind()
@@ -94,7 +89,6 @@ def test_import_dataset(mocker: MockerFixture, session: Session) -> None:
                 "d3format": None,
                 "extra": {"warning_markdown": None},
                 "warning_text": None,
-                "uuid": "00000000-0000-0000-0000-000000000001",
             }
         ],
         "columns": [
@@ -112,48 +106,7 @@ def test_import_dataset(mocker: MockerFixture, session: Session) -> None:
                 "extra": {
                     "certified_by": "User",
                 },
-                "uuid": "00000000-0000-0000-0000-000000000002",
             }
-        ],
-        "folders": [
-            {
-                "uuid": "00000000-0000-0000-0000-000000000000",
-                "type": "folder",
-                "name": "Engineering",
-                "children": [
-                    {
-                        "uuid": "00000000-0000-0000-0000-000000000001",
-                        "type": "folder",
-                        "name": "Core",
-                        "children": [
-                            {
-                                "uuid": "00000000-0000-0000-0000-000000000004",
-                                "type": "metric",
-                                "name": "cnt",
-                            },
-                        ],
-                    },
-                ],
-            },
-            {
-                "uuid": "00000000-0000-0000-0000-000000000002",
-                "type": "folder",
-                "name": "Sales",
-                "children": [
-                    {
-                        "uuid": "00000000-0000-0000-0000-000000000003",
-                        "type": "folder",
-                        "name": "Core",
-                        "children": [
-                            {
-                                "uuid": "00000000-0000-0000-0000-000000000005",
-                                "type": "column",
-                                "name": "profit",
-                            },
-                        ],
-                    },
-                ],
-            },
         ],
         "database_uuid": database.uuid,
         "database_id": database.id,
@@ -186,9 +139,6 @@ def test_import_dataset(mocker: MockerFixture, session: Session) -> None:
     assert sqla_table.metrics[0].d3format is None
     assert sqla_table.metrics[0].extra == '{"warning_markdown": null}'
     assert sqla_table.metrics[0].warning_text is None
-    assert sqla_table.metrics[0].uuid == uuid.UUID(
-        "00000000-0000-0000-0000-000000000001"
-    )
     assert len(sqla_table.columns) == 1
     assert sqla_table.columns[0].column_name == "profit"
     assert sqla_table.columns[0].verbose_name is None
@@ -201,124 +151,8 @@ def test_import_dataset(mocker: MockerFixture, session: Session) -> None:
     assert sqla_table.columns[0].description is None
     assert sqla_table.columns[0].python_date_format is None
     assert sqla_table.columns[0].extra == '{"certified_by": "User"}'
-    assert sqla_table.columns[0].uuid == uuid.UUID(
-        "00000000-0000-0000-0000-000000000002"
-    )
-    assert sqla_table.folders == [
-        {
-            "uuid": "00000000-0000-0000-0000-000000000000",
-            "type": "folder",
-            "name": "Engineering",
-            "children": [
-                {
-                    "uuid": "00000000-0000-0000-0000-000000000001",
-                    "type": "folder",
-                    "name": "Core",
-                    "children": [
-                        {
-                            "uuid": "00000000-0000-0000-0000-000000000004",
-                            "type": "metric",
-                            "name": "cnt",
-                        },
-                    ],
-                },
-            ],
-        },
-        {
-            "uuid": "00000000-0000-0000-0000-000000000002",
-            "type": "folder",
-            "name": "Sales",
-            "children": [
-                {
-                    "uuid": "00000000-0000-0000-0000-000000000003",
-                    "type": "folder",
-                    "name": "Core",
-                    "children": [
-                        {
-                            "uuid": "00000000-0000-0000-0000-000000000005",
-                            "type": "column",
-                            "name": "profit",
-                        },
-                    ],
-                },
-            ],
-        },
-    ]
     assert sqla_table.database.uuid == database.uuid
     assert sqla_table.database.id == database.id
-
-
-def test_import_dataset_no_folder(mocker: MockerFixture, session: Session) -> None:
-    """
-    Test importing a dataset that was exported without folders.
-    """
-    mocker.patch.object(security_manager, "can_access", return_value=True)
-
-    engine = db.session.get_bind()
-    SqlaTable.metadata.create_all(engine)  # pylint: disable=no-member
-
-    database = Database(database_name="my_database", sqlalchemy_uri="sqlite://")
-    db.session.add(database)
-    db.session.flush()
-
-    dataset_uuid = uuid.uuid4()
-    config = {
-        "table_name": "my_table",
-        "main_dttm_col": "ds",
-        "description": "This is the description",
-        "default_endpoint": None,
-        "offset": -8,
-        "cache_timeout": 3600,
-        "catalog": "public",
-        "schema": "my_schema",
-        "sql": None,
-        "params": {
-            "remote_id": 64,
-            "database_name": "examples",
-            "import_time": 1606677834,
-        },
-        "template_params": {
-            "answer": "42",
-        },
-        "filter_select_enabled": True,
-        "fetch_values_predicate": "foo IN (1, 2)",
-        "extra": {"warning_markdown": "*WARNING*"},
-        "uuid": dataset_uuid,
-        "metrics": [
-            {
-                "metric_name": "cnt",
-                "verbose_name": None,
-                "metric_type": None,
-                "expression": "COUNT(*)",
-                "description": None,
-                "d3format": None,
-                "extra": {"warning_markdown": None},
-                "warning_text": None,
-            }
-        ],
-        "columns": [
-            {
-                "column_name": "profit",
-                "verbose_name": None,
-                "is_dttm": None,
-                "is_active": None,
-                "type": "INTEGER",
-                "groupby": None,
-                "filterable": None,
-                "expression": "revenue-expenses",
-                "description": None,
-                "python_date_format": None,
-                "extra": {
-                    "certified_by": "User",
-                },
-            }
-        ],
-        "database_uuid": database.uuid,
-        "database_id": database.id,
-    }
-
-    sqla_table = import_dataset(config)
-    assert sqla_table.folders is None
 
 
 def test_import_dataset_duplicate_column(
@@ -327,6 +161,11 @@ def test_import_dataset_duplicate_column(
     """
     Test importing a dataset with a column that already exists.
     """
+    from superset import security_manager
+    from superset.commands.dataset.importers.v1.utils import import_dataset
+    from superset.connectors.sqla.models import SqlaTable, TableColumn
+    from superset.models.core import Database
+
     mocker.patch.object(security_manager, "can_access", return_value=True)
 
     engine = db.session.get_bind()
@@ -447,6 +286,12 @@ def test_import_column_extra_is_string(mocker: MockerFixture, session: Session) 
     """
     Test importing a dataset when the column extra is a string.
     """
+    from superset import security_manager
+    from superset.commands.dataset.importers.v1.utils import import_dataset
+    from superset.connectors.sqla.models import SqlaTable
+    from superset.datasets.schemas import ImportV1DatasetSchema
+    from superset.models.core import Database
+
     mocker.patch.object(security_manager, "can_access", return_value=True)
 
     engine = db.session.get_bind()
@@ -526,6 +371,12 @@ def test_import_dataset_extra_empty_string(
     """
     Test importing a dataset when the extra field is an empty string.
     """
+    from superset import security_manager
+    from superset.commands.dataset.importers.v1.utils import import_dataset
+    from superset.connectors.sqla.models import SqlaTable
+    from superset.datasets.schemas import ImportV1DatasetSchema
+    from superset.models.core import Database
+
     mocker.patch.object(security_manager, "can_access", return_value=True)
 
     engine = db.session.get_bind()
@@ -577,16 +428,24 @@ def test_import_dataset_extra_empty_string(
     assert sqla_table.extra is None  # noqa: E711
 
 
-@patch("superset.commands.dataset.importers.v1.utils.request.urlopen")
+@patch("superset.commands.dataset.importers.v1.utils.request")
 def test_import_column_allowed_data_url(
-    mock_urlopen: Mock,
+    request: Mock,
     mocker: MockerFixture,
     session: Session,
 ) -> None:
     """
     Test importing a dataset when using data key to fetch data from a URL.
     """
-    mock_urlopen.return_value = io.StringIO("col1\nvalue1\nvalue2\n")
+    import io
+
+    from superset import security_manager
+    from superset.commands.dataset.importers.v1.utils import import_dataset
+    from superset.connectors.sqla.models import SqlaTable
+    from superset.datasets.schemas import ImportV1DatasetSchema
+    from superset.models.core import Database
+
+    request.urlopen.return_value = io.StringIO("col1\nvalue1\nvalue2\n")
 
     mocker.patch.object(security_manager, "can_access", return_value=True)
 
@@ -642,7 +501,10 @@ def test_import_column_allowed_data_url(
     schema = ImportV1DatasetSchema()
     dataset_config = schema.load(yaml_config)
     dataset_config["database_id"] = database.id
-    import_dataset(dataset_config, force_data=True)
+    _ = import_dataset(dataset_config, force_data=True)
+    assert [("value1",), ("value2",)] == db.session.execute(
+        "SELECT * FROM my_table"
+    ).fetchall()
 
 
 def test_import_dataset_managed_externally(
@@ -652,6 +514,12 @@ def test_import_dataset_managed_externally(
     """
     Test importing a dataset that is managed externally.
     """
+    from superset import security_manager
+    from superset.commands.dataset.importers.v1.utils import import_dataset
+    from superset.connectors.sqla.models import SqlaTable
+    from superset.models.core import Database
+    from tests.integration_tests.fixtures.importexport import dataset_config
+
     mocker.patch.object(security_manager, "can_access", return_value=True)
 
     engine = db.session.get_bind()
@@ -661,7 +529,7 @@ def test_import_dataset_managed_externally(
     db.session.add(database)
     db.session.flush()
 
-    config = copy.deepcopy(dataset_fixture)
+    config = copy.deepcopy(dataset_config)
     config["is_managed_externally"] = True
     config["external_url"] = "https://example.org/my_table"
     config["database_id"] = database.id
@@ -671,36 +539,6 @@ def test_import_dataset_managed_externally(
     assert sqla_table.external_url == "https://example.org/my_table"
 
 
-def test_import_dataset_column_datetime_format(
-    mocker: MockerFixture,
-    session: Session,
-) -> None:
-    """
-    Test importing a dataset with a column including a datetime format.
-    """
-    mocker.patch.object(security_manager, "can_access", return_value=True)
-
-    engine = db.session.get_bind()
-    SqlaTable.metadata.create_all(engine)  # pylint: disable=no-member
-
-    database = Database(database_name="my_database", sqlalchemy_uri="sqlite://")
-    db.session.add(database)
-    db.session.flush()
-
-    config = copy.deepcopy(dataset_fixture)
-    for column in config["columns"]:
-        column["datetime_format"] = "%Y-%m-%d"
-
-    schema = ImportV1DatasetSchema()
-    dataset_config = schema.load(config)
-
-    dataset_config["database_id"] = database.id
-
-    sqla_table = import_dataset(dataset_config)
-    for column in sqla_table.columns:
-        assert column.datetime_format == "%Y-%m-%d"
-
-
 def test_import_dataset_without_owner_permission(
     mocker: MockerFixture,
     session: Session,
@@ -708,6 +546,12 @@ def test_import_dataset_without_owner_permission(
     """
     Test importing a dataset that is managed externally.
     """
+    from superset import security_manager
+    from superset.commands.dataset.importers.v1.utils import import_dataset
+    from superset.connectors.sqla.models import SqlaTable
+    from superset.models.core import Database
+    from tests.integration_tests.fixtures.importexport import dataset_config
+
     mock_can_access = mocker.patch.object(
         security_manager, "can_access", return_value=True
     )
@@ -719,7 +563,7 @@ def test_import_dataset_without_owner_permission(
     db.session.add(database)
     db.session.flush()
 
-    config = copy.deepcopy(dataset_fixture)
+    config = copy.deepcopy(dataset_config)
     config["database_id"] = database.id
 
     import_dataset(config)

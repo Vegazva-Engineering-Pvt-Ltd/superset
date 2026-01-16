@@ -17,10 +17,10 @@
  * under the License.
  */
 import { ReactChild, RefObject, useCallback } from 'react';
-import { useHistory } from 'react-router-dom';
-import { t } from '@apache-superset/core';
-import { css, useTheme } from '@apache-superset/core/ui';
-import { Button, ModalTrigger } from '@superset-ui/core/components';
+// import { useHistory } from 'react-router-dom';
+import { css, t, useTheme } from '@superset-ui/core';
+import Button from 'src/components/Button';
+import ModalTrigger from 'src/components/ModalTrigger';
 
 export const ViewResultsModalTrigger = ({
   canExplore,
@@ -37,8 +37,8 @@ export const ViewResultsModalTrigger = ({
   modalBody: ReactChild;
   modalRef?: RefObject<any>;
 }) => {
-  const history = useHistory();
-  const exploreChart = () => history.push(exploreUrl);
+  // const history = useHistory();
+  // const exploreChart = () => history.push(exploreUrl);
   const theme = useTheme();
   const handleCloseModal = useCallback(() => {
     modalRef?.current?.close();
@@ -52,18 +52,18 @@ export const ViewResultsModalTrigger = ({
       responsive
       resizable
       resizableConfig={{
-        minHeight: theme.sizeUnit * 128,
-        minWidth: theme.sizeUnit * 128,
+        minHeight: theme.gridUnit * 128,
+        minWidth: theme.gridUnit * 128,
         defaultSize: {
           width: 'auto',
           height: '75vh',
         },
       }}
       draggable
-      destroyOnHidden
+      destroyOnClose
       modalFooter={
         <>
-          <Button
+          {/* <Button
             buttonStyle="secondary"
             buttonSize="small"
             onClick={exploreChart}
@@ -75,13 +75,13 @@ export const ViewResultsModalTrigger = ({
             }
           >
             {t('Edit chart')}
-          </Button>
+          </Button> */}
           <Button
             buttonStyle="primary"
             buttonSize="small"
             onClick={handleCloseModal}
             css={css`
-              margin-left: ${theme.sizeUnit * 2}px;
+              margin-left: ${theme.gridUnit * 2}px;
             `}
           >
             {t('Close')}

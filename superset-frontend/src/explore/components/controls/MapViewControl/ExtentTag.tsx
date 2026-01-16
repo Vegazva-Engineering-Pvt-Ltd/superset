@@ -17,8 +17,8 @@
  * under the License.
  */
 
-import { t } from '@apache-superset/core';
-import { Tag } from 'src/components';
+import { t } from '@superset-ui/core';
+import { Tag } from 'antd';
 import { FC } from 'react';
 import { ExtentTagProps } from './types';
 

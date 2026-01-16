@@ -18,9 +18,8 @@
  */
 import { forwardRef, ReactNode } from 'react';
 
-import { t } from '@apache-superset/core';
-import { styled } from '@apache-superset/core/ui';
-import { Icons } from '@superset-ui/core/components/Icons';
+import { styled, t } from '@superset-ui/core';
+import Icons from 'src/components/Icons';
 import { FilterRemoval } from './types';
 import DraggableFilter from './DraggableFilter';
 
@@ -28,41 +27,36 @@ export const FilterTitle = styled.div`
   ${({ theme }) => `
       display: flex;
       align-items: center;
-      padding: ${theme.sizeUnit * 2}px;
+      padding: ${theme.gridUnit * 2}px;
+      width: 100%;
       border-radius: ${theme.borderRadius}px;
       cursor: pointer;
       &.active {
-        color: ${theme.colorPrimaryActive};
+        color: ${theme.colors.grayscale.dark1};
         border-radius: ${theme.borderRadius}px;
-        background-color: ${theme.colorPrimaryBg};
+        background-color: ${theme.colors.secondary.light4};
         span, .anticon {
-          color: ${theme.colorIcon};
+          color: ${theme.colors.grayscale.dark1};
         }
       }
       &:hover {
-        color: ${theme.colorPrimaryHover};
+        color: ${theme.colors.primary.light1};
         span, .anticon {
-          color: ${theme.colorPrimaryHover};
+          color: ${theme.colors.primary.light1};
         }
       }
       &.errored div, &.errored .warning {
-        color: ${theme.colorError};
+        color: ${theme.colors.error.base};
       }
   `}
 `;
 
-const StyledFilterIcon = styled(Icons.FilterOutlined)`
-  color: ${({ theme }) => theme.colorIcon};
-  margin-right: ${({ theme }) => theme.sizeUnit * 2}px;
+const StyledTrashIcon = styled(Icons.Trash)`
+  color: ${({ theme }) => theme.colors.grayscale.light3};
 `;
 
-const StyledDividerIcon = styled(Icons.PicCenterOutlined)`
-  color: ${({ theme }) => theme.colorIcon};
-  margin-right: ${({ theme }) => theme.sizeUnit * 2}px;
-`;
-
-const StyledWarning = styled(Icons.ExclamationCircleOutlined)`
-  color: ${({ theme }) => theme.colorErrorText};
+const StyledWarning = styled(Icons.Warning)`
+  color: ${({ theme }) => theme.colors.error.base};
   &.anticon {
     margin-left: auto;
   }
@@ -84,8 +78,6 @@ interface Props {
   filters: string[];
   erroredFilters: string[];
 }
-
-const isFilterDivider = (id: string) => id.startsWith('NATIVE_FILTER_DIVIDER');
 
 const FilterTitleContainer = forwardRef<HTMLDivElement, Props>(
   (
@@ -120,7 +112,7 @@ const FilterTitleContainer = forwardRef<HTMLDivElement, Props>(
           onClick={() => onChange(id)}
           className={classNames.join(' ')}
         >
-          <div css={{ display: 'flex', width: '100%', alignItems: 'center' }}>
+          <div css={{ display: 'flex', width: '100%' }}>
             <div
               css={{
                 alignItems: 'center',
@@ -128,15 +120,10 @@ const FilterTitleContainer = forwardRef<HTMLDivElement, Props>(
                 wordBreak: 'break-all',
               }}
             >
-              {isFilterDivider(id) ? (
-                <StyledDividerIcon iconSize="m" />
-              ) : (
-                <StyledFilterIcon iconSize="m" />
-              )}
               {isRemoved ? t('(Removed)') : getFilterTitle(id)}
             </div>
             {!removedFilters[id] && isErrored && (
-              <StyledWarning className="warning" iconSize="s" />
+              <StyledWarning className="warning" />
             )}
             {isRemoved && (
               <span
@@ -155,9 +142,8 @@ const FilterTitleContainer = forwardRef<HTMLDivElement, Props>(
           </div>
           <div css={{ alignSelf: 'flex-start', marginLeft: 'auto' }}>
             {isRemoved ? null : (
-              <Icons.DeleteOutlined
-                iconSize="l"
-                onClick={(event: React.MouseEvent<HTMLElement>) => {
+              <StyledTrashIcon
+                onClick={event => {
                   event.stopPropagation();
                   onRemove(id);
                 }}

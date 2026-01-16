@@ -25,10 +25,9 @@ import {
   FC,
 } from 'react';
 
-import { t } from '@apache-superset/core';
-import { styled, useTheme } from '@apache-superset/core/ui';
-import { Input, Tooltip } from '@superset-ui/core/components';
-import { Icons } from '@superset-ui/core/components/Icons';
+import { t, styled } from '@superset-ui/core';
+import { Input } from 'src/components/Input';
+import { Tooltip } from 'src/components/Tooltip';
 
 const TitleLabel = styled.span`
   display: inline-block;
@@ -38,7 +37,7 @@ const TitleLabel = styled.span`
 const StyledInput = styled(Input)`
   border-radius: ${({ theme }) => theme.borderRadius};
   height: 26px;
-  padding-left: ${({ theme }) => theme.sizeUnit * 2.5}px;
+  padding-left: ${({ theme }) => theme.gridUnit * 2.5}px;
 `;
 
 export interface AdhocMetricEditPopoverTitleProps {
@@ -55,7 +54,6 @@ const AdhocMetricEditPopoverTitle: FC<AdhocMetricEditPopoverTitleProps> = ({
   isEditDisabled,
   onChange,
 }) => {
-  const theme = useTheme();
   const [isHovered, setIsHovered] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
 
@@ -122,9 +120,9 @@ const AdhocMetricEditPopoverTitle: FC<AdhocMetricEditPopoverTitleProps> = ({
       >
         <TitleLabel>{title?.label || defaultLabel}</TitleLabel>
         &nbsp;
-        <Icons.EditOutlined
-          iconColor={isHovered ? theme.colorPrimary : theme.colorIcon}
-          iconSize="m"
+        <i
+          className="fa fa-pencil"
+          style={{ color: isHovered ? 'black' : 'grey' }}
         />
       </span>
     </Tooltip>

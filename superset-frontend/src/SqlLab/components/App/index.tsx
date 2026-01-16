@@ -20,8 +20,7 @@ import { PureComponent } from 'react';
 import { connect } from 'react-redux';
 import { Redirect } from 'react-router-dom';
 import Mousetrap from 'mousetrap';
-import { t } from '@apache-superset/core';
-import { css, styled } from '@apache-superset/core/ui';
+import { css, styled, t } from '@superset-ui/core';
 import { throttle } from 'lodash';
 import {
   LOCALSTORAGE_MAX_USAGE_KB,
@@ -37,8 +36,6 @@ import {
 } from 'src/logger/LogUtils';
 import TabbedSqlEditors from '../TabbedSqlEditors';
 import QueryAutoRefresh from '../QueryAutoRefresh';
-import PopEditorTab from '../PopEditorTab';
-import AppLayout from '../AppLayout';
 
 const SqlLabStyles = styled.div`
   ${({ theme }) => css`
@@ -48,13 +45,13 @@ const SqlLabStyles = styled.div`
       right: 0;
       bottom: 0;
       left: 0;
-      padding: 0;
+      padding: 0 ${theme.gridUnit * 2}px;
 
       pre:not(.code) {
         padding: 0 !important;
         margin: 0;
         border: none;
-        font-size: ${theme.fontSizeSM}px;
+        font-size: ${theme.typography.sizes.s}px;
         background: transparent !important;
       }
 
@@ -79,7 +76,7 @@ const SqlLabStyles = styled.div`
       .ant-tabs-content {
         height: 100%;
         position: relative;
-        background-color: ${theme.colorBgContainer};
+        background-color: ${theme.colors.grayscale.light5};
         overflow-x: auto;
         overflow-y: auto;
 
@@ -92,11 +89,11 @@ const SqlLabStyles = styled.div`
         }
       }
 
-      .ResultsModal .ant-modal-body {
-        min-height: ${theme.sizeUnit * 140}px;
+      .ResultsModal .antd5-modal-body {
+        min-height: ${theme.gridUnit * 140}px;
       }
 
-      .ant-modal-body {
+      .antd5-modal-body {
         overflow: auto;
       }
     }
@@ -218,11 +215,7 @@ class App extends PureComponent<AppProps, AppState> {
           queries={queries}
           queriesLastUpdate={queriesLastUpdate}
         />
-        <PopEditorTab>
-          <AppLayout>
-            <TabbedSqlEditors />
-          </AppLayout>
-        </PopEditorTab>
+        <TabbedSqlEditors />
       </SqlLabStyles>
     );
   }

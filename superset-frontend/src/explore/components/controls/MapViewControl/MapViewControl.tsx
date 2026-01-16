@@ -17,10 +17,11 @@
  * under the License.
  */
 import { ControlHeader } from '@superset-ui/chart-controls';
-import { t } from '@apache-superset/core';
-import { css, styled } from '@apache-superset/core/ui';
-import { Button, Popover } from '@superset-ui/core/components';
+import { css, styled, t } from '@superset-ui/core';
+import Button from 'src/components/Button';
+import Popover from 'src/components/Popover';
 import { FC, useState } from 'react';
+import { mix } from 'polished';
 import { MapViewConfigs, MapViewConfigsControlProps } from './types';
 import MapViewPopoverContent from './MapViewPopoverContent';
 import ExtentTag from './ExtentTag';
@@ -32,13 +33,13 @@ export const StyledExtentButton = styled(Button)`
     margin-right: 4px;
     line-height: 1.5715;
     border-radius: ${theme.borderRadius}px;
-    background-color: ${theme.colorPrimaryBg};
-    color: ${theme.colorPrimaryText};
-    font-size: ${theme.fontSizeSM}px;
-    font-weight: ${theme.fontWeightStrong};
+    background-color: ${theme.colors.primary.light4};
+    color: ${theme.colors.primary.dark1};
+    font-size: ${theme.typography.sizes.s}px;
+    font-weight: ${theme.typography.weights.bold};
     text-transform: uppercase;
-    min-width: ${theme.sizeUnit * 36};
-    min-height: ${theme.sizeUnit * 8};
+    min-width: ${theme.gridUnit * 36};
+    min-height: ${theme.gridUnit * 8};
     box-shadow: none;
     border-width: 0px;
     border-style: none;
@@ -46,8 +47,12 @@ export const StyledExtentButton = styled(Button)`
     margin-left: 9px;
     margin-top: 10px;
     &:hover {
-      background-color: ${theme.colorPrimaryBgHover};
-      color: ${theme.colorPrimaryText};
+      background-color: ${mix(
+        0.1,
+        theme.colors.primary.base,
+        theme.colors.primary.light4,
+      )};
+      color: ${theme.colors.primary.dark1};
     }
   `}
 `;

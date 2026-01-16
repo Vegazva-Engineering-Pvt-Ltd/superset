@@ -17,9 +17,8 @@
  * under the License.
  */
 import { useEffect, useRef, useState } from 'react';
-import { InputNumber } from '@superset-ui/core/components';
-import { t } from '@apache-superset/core';
-import { styled } from '@apache-superset/core/ui';
+import { InputNumber } from 'src/components/Input';
+import { t, styled } from '@superset-ui/core';
 import { debounce } from 'lodash';
 import ControlHeader from 'src/explore/components/ControlHeader';
 
@@ -36,12 +35,12 @@ const StyledDiv = styled.div`
 
 const MinInput = styled(InputNumber)`
   flex: 1;
-  margin-right: ${({ theme }) => theme.sizeUnit}px;
+  margin-right: ${({ theme }) => theme.gridUnit}px;
 `;
 
 const MaxInput = styled(InputNumber)`
   flex: 1;
-  margin-left: ${({ theme }) => theme.sizeUnit}px;
+  margin-left: ${({ theme }) => theme.gridUnit}px;
 `;
 
 const parseNumber = (value: undefined | number | string | null) => {

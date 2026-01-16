@@ -16,26 +16,21 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { t } from '@apache-superset/core';
-import { SupersetClient } from '@superset-ui/core';
-import { styled, useTheme, css } from '@apache-superset/core/ui';
-import CodeSyntaxHighlighter, {
-  preloadLanguages,
-} from '@superset-ui/core/components/CodeSyntaxHighlighter';
+import { styled, SupersetClient, t, useTheme } from '@superset-ui/core';
+import SyntaxHighlighter from 'react-syntax-highlighter/dist/cjs/light';
+import sql from 'react-syntax-highlighter/dist/cjs/languages/hljs/sql';
+import github from 'react-syntax-highlighter/dist/cjs/styles/hljs/github';
 import { LoadingCards } from 'src/pages/Home';
 import { TableTab } from 'src/views/CRUD/types';
 import withToasts from 'src/components/MessageToasts/withToasts';
-import {
-  Dropdown,
-  DeleteModal,
-  Button,
-  ListViewCard,
-} from '@superset-ui/core/components';
-import { MenuItem } from '@superset-ui/core/components/Menu';
+import { Dropdown } from 'src/components/Dropdown';
+import { Menu } from 'src/components/Menu';
 import { copyQueryLink, useListViewResource } from 'src/views/CRUD/hooks';
-import { Icons } from '@superset-ui/core/components/Icons';
+import ListViewCard from 'src/components/ListViewCard';
+import DeleteModal from 'src/components/DeleteModal';
+import Icons from 'src/components/Icons';
 import { User } from 'src/types/bootstrapTypes';
 import {
   CardContainer,
@@ -44,12 +39,12 @@ import {
   PAGE_SIZE,
   shortenSQL,
 } from 'src/views/CRUD/utils';
-import { assetUrl } from 'src/utils/assetUrl';
-import { ensureAppRoot } from 'src/utils/pathUtils';
-import { navigateTo } from 'src/utils/navigationUtils';
+import { Button } from 'src/components';
 import SubMenu from './SubMenu';
 import EmptyState from './EmptyState';
 import { WelcomeTable } from './types';
+
+SyntaxHighlighter.registerLanguage('sql', sql);
 
 interface Query {
   id?: number;
@@ -80,8 +75,8 @@ export const CardStyles = styled.div`
   a {
     text-decoration: none;
   }
-  .ant-card-cover {
-    border-bottom: 1px solid ${({ theme }) => theme.colorBorder};
+  .antd5-card-cover {
+    border-bottom: 1px solid ${({ theme }) => theme.colors.grayscale.light2};
     & > div {
       height: 171px;
     }
@@ -90,7 +85,7 @@ export const CardStyles = styled.div`
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
-    background-color: ${({ theme }) => theme.colorPrimaryBg};
+    background-color: ${({ theme }) => theme.colors.secondary.light3};
     display: inline-block;
     width: 100%;
     height: 179px;
@@ -99,25 +94,28 @@ export const CardStyles = styled.div`
   }
 `;
 
-const QueryContainer = styled.div`
-  /* Custom styles for the syntax highlighter in cards */
-  & > div {
-    height: ${({ theme }) => theme.sizeUnit * 40}px;
-    border: none !important;
-    overflow: hidden !important;
-
-    pre {
-      height: 100%;
-      margin: 0;
-      border: none;
-      overflow: hidden;
-      word-break: break-all;
-      white-space: pre-wrap;
-    }
+const QueryData = styled.div`
+  svg {
+    margin-left: ${({ theme }) => theme.gridUnit * 10}px;
+  }
+  .query-title {
+    padding: ${({ theme }) => theme.gridUnit * 2 + 2}px;
+    font-size: ${({ theme }) => theme.typography.sizes.l}px;
   }
 `;
 
-export const SavedQueries = ({
+const QueryContainer = styled.div`
+  pre {
+    height: ${({ theme }) => theme.gridUnit * 40}px;
+    border: none !important;
+    background-color: ${({ theme }) =>
+      theme.colors.grayscale.light5} !important;
+    overflow: hidden;
+    padding: ${({ theme }) => theme.gridUnit * 4}px !important;
+  }
+`;
+
+const SavedQueries = ({
   user,
   addDangerToast,
   addSuccessToast,
@@ -147,13 +145,6 @@ export const SavedQueries = ({
   const canDelete = hasPerm('can_delete');
 
   const theme = useTheme();
-
-  // Preload SQL language since we'll likely show SQL snippets
-  useEffect(() => {
-    if (showThumbnails && featureFlag) {
-      preloadLanguages(['sql']);
-    }
-  }, [showThumbnails, featureFlag]);
 
   const handleQueryDelete = ({ id, label }: Query) => {
     SupersetClient.delete({
@@ -201,46 +192,37 @@ export const SavedQueries = ({
       filters: getFilterValues(tab, WelcomeTable.SavedQueries, user),
     });
 
-  const menuItems = useCallback((query: Query) => {
-    const menuItems: MenuItem[] = [];
-    if (canEdit) {
-      menuItems.push({
-        key: 'edit',
-        label: <Link to={`/sqllab?savedQueryId=${query.id}`}>{t('Edit')}</Link>,
-      });
-    }
-    menuItems.push({
-      key: 'share-query',
-      label: (
-        <>
-          <Icons.UploadOutlined
-            iconSize="l"
-            css={css`
-              margin-right: ${theme.sizeUnit}px;
-            `}
-          />
+  const renderMenu = useCallback(
+    (query: Query) => (
+      <Menu>
+        {canEdit && (
+          <Menu.Item>
+            <Link to={`/sqllab?savedQueryId=${query.id}`}>{t('Edit')}</Link>
+          </Menu.Item>
+        )}
+        <Menu.Item
+          onClick={() => {
+            if (query.id) {
+              copyQueryLink(query.id, addDangerToast, addSuccessToast);
+            }
+          }}
+        >
           {t('Share')}
-        </>
-      ),
-      onClick: () => {
-        if (query.id) {
-          copyQueryLink(query.id, addDangerToast, addSuccessToast);
-        }
-      },
-    });
-
-    if (canDelete) {
-      menuItems.push({
-        key: 'delete-query',
-        label: t('Delete'),
-        onClick: () => {
-          setQueryDeleteModal(true);
-          setCurrentlyEdited(query);
-        },
-      });
-    }
-    return menuItems;
-  }, []);
+        </Menu.Item>
+        {canDelete && (
+          <Menu.Item
+            onClick={() => {
+              setQueryDeleteModal(true);
+              setCurrentlyEdited(query);
+            }}
+          >
+            {t('Delete')}
+          </Menu.Item>
+        )}
+      </Menu>
+    ),
+    [],
+  );
 
   if (loading) return <LoadingCards cover={showThumbnails} />;
   return (
@@ -264,7 +246,6 @@ export const SavedQueries = ({
       )}
       <SubMenu
         activeChild={activeTab}
-        backgroundColor="transparent"
         tabs={[
           {
             name: TableTab.Mine,
@@ -275,27 +256,19 @@ export const SavedQueries = ({
         ]}
         buttons={[
           {
-            icon: <Icons.PlusOutlined iconSize="m" />,
             name: (
-              <Link
-                to="/sqllab?new=true"
-                css={css`
-                  &:hover {
-                    color: currentColor;
-                    text-decoration: none;
-                  }
-                `}
-              >
+              <Link to="/sqllab?new=true">
+                <i className="fa fa-plus" />
                 {t('SQL Query')}
               </Link>
             ),
-            buttonStyle: 'secondary',
+            buttonStyle: 'tertiary',
           },
           {
             name: t('View All »'),
             buttonStyle: 'link',
             onClick: () => {
-              navigateTo('/savedqueryview/list');
+              window.location.href = '/savedqueryview/list';
             },
           },
         ]}
@@ -306,30 +279,31 @@ export const SavedQueries = ({
             <CardStyles key={q.id}>
               <ListViewCard
                 imgURL=""
-                url={ensureAppRoot(`/sqllab?savedQueryId=${q.id}`)}
+                url={`/sqllab?savedQueryId=${q.id}`}
                 title={q.label}
-                imgFallbackURL={assetUrl(
-                  '/static/assets/images/empty-query.svg',
-                )}
+                imgFallbackURL="/static/assets/images/empty-query.svg"
                 description={t('Modified %s', q.changed_on_delta_humanized)}
                 cover={
                   q?.sql?.length && showThumbnails && featureFlag ? (
                     <QueryContainer>
-                      <CodeSyntaxHighlighter
+                      <SyntaxHighlighter
                         language="sql"
-                        showLineNumbers={false}
-                        wrapLines
-                        customStyle={{
-                          height: theme.sizeUnit * 40,
-                          border: 'none',
-                          overflow: 'hidden',
-                          color: theme.colorText,
-                          wordBreak: 'break-all',
-                          whiteSpace: 'pre-wrap',
+                        lineProps={{
+                          style: {
+                            color: theme.colors.grayscale.dark2,
+                            wordBreak: 'break-all',
+                            whiteSpace: 'pre-wrap',
+                          },
                         }}
+                        style={github}
+                        wrapLines
+                        lineNumberStyle={{
+                          display: 'none',
+                        }}
+                        showLineNumbers={false}
                       >
                         {shortenSQL(q.sql, 25)}
-                      </CodeSyntaxHighlighter>
+                      </SyntaxHighlighter>
                     </QueryContainer>
                   ) : showThumbnails && !q?.sql?.length ? (
                     false
@@ -338,21 +312,25 @@ export const SavedQueries = ({
                   )
                 }
                 actions={
-                  <ListViewCard.Actions
-                    onClick={e => {
-                      e.stopPropagation();
-                      e.preventDefault();
-                    }}
-                  >
-                    <Dropdown
-                      menu={{ items: menuItems(q) }}
-                      trigger={['click', 'hover']}
+                  <QueryData>
+                    <ListViewCard.Actions
+                      onClick={e => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                      }}
                     >
-                      <Button buttonSize="xsmall" buttonStyle="link">
-                        <Icons.MoreOutlined iconSize="xl" />
-                      </Button>
-                    </Dropdown>
-                  </ListViewCard.Actions>
+                      <Dropdown
+                        dropdownRender={() => renderMenu(q)}
+                        trigger={['click', 'hover']}
+                      >
+                        <Button buttonSize="xsmall" type="link">
+                          <Icons.MoreVert
+                            iconColor={theme.colors.grayscale.base}
+                          />
+                        </Button>
+                      </Dropdown>
+                    </ListViewCard.Actions>
+                  </QueryData>
                 }
               />
             </CardStyles>

@@ -20,15 +20,14 @@ import logging
 from functools import partial
 from typing import Iterable
 
-from flask import current_app as app, g
+from flask import current_app, g
 
-from superset import security_manager
+from superset import app, security_manager
 from superset.commands.base import BaseCommand
 from superset.commands.database.exceptions import (
     DatabaseConnectionFailedError,
     DatabaseConnectionSyncPermissionsError,
     DatabaseNotFoundError,
-    MissingOAuth2TokenError,
     UserNotFoundInSessionError,
 )
 from superset.commands.database.utils import (
@@ -38,6 +37,7 @@ from superset.commands.database.utils import (
 )
 from superset.daos.database import DatabaseDAO
 from superset.daos.dataset import DatasetDAO
+from superset.databases.ssh_tunnel.models import SSHTunnel
 from superset.db_engine_specs.base import GenericDBException
 from superset.exceptions import OAuth2RedirectError
 from superset.extensions import celery_app, db
@@ -62,6 +62,7 @@ class SyncPermissionsCommand(BaseCommand):
         username: str | None,
         old_db_connection_name: str | None = None,
         db_connection: Database | None = None,
+        ssh_tunnel: SSHTunnel | None = None,
     ):
         """
         Constructor method.
@@ -70,6 +71,7 @@ class SyncPermissionsCommand(BaseCommand):
         self.username = username
         self._old_db_connection_name: str | None = old_db_connection_name
         self._db_connection: Database | None = db_connection
+        self.db_connection_ssh_tunnel: SSHTunnel | None = ssh_tunnel
 
         self.async_mode: bool = app.config["SYNC_DB_PERMISSIONS_IN_ASYNC_MODE"]
 
@@ -96,21 +98,23 @@ class SyncPermissionsCommand(BaseCommand):
         if not self._db_connection:
             raise DatabaseNotFoundError()
 
+        if not self.db_connection_ssh_tunnel:
+            self.db_connection_ssh_tunnel = DatabaseDAO.get_ssh_tunnel(
+                self.db_connection_id
+            )
+
         # Need user info to impersonate for OAuth2 connections
         if not self.username or not security_manager.get_user_by_username(
             self.username
         ):
             raise UserNotFoundInSessionError()
 
-        with self.db_connection.get_sqla_engine() as engine:
+        with self.db_connection.get_sqla_engine(
+            override_ssh_tunnel=self.db_connection_ssh_tunnel
+        ) as engine:
             try:
                 alive = ping(engine)
             except Exception as err:
-                if (
-                    self.db_connection.is_oauth2_enabled()
-                    and self.db_connection.db_engine_spec.needs_oauth2(err)
-                ):
-                    raise MissingOAuth2TokenError() from err
                 raise DatabaseConnectionFailedError() from err
 
         if not alive:
@@ -136,7 +140,13 @@ class SyncPermissionsCommand(BaseCommand):
         """
         Syncs the permissions for a DB connection.
         """
-        for catalog in self._get_catalog_names():
+        catalogs = (
+            self._get_catalog_names()
+            if self.db_connection.db_engine_spec.supports_catalog
+            else [None]
+        )
+
+        for catalog in catalogs:
             try:
                 schemas = self._get_schema_names(catalog)
 
@@ -182,26 +192,15 @@ class SyncPermissionsCommand(BaseCommand):
             if self.old_db_connection_name != self.db_connection.database_name:
                 self._rename_database_in_permissions(catalog, schemas)
 
-    def _get_catalog_names(self) -> set[str | None]:
+    def _get_catalog_names(self) -> set[str]:
         """
         Helper method to load catalogs.
         """
-        if not self.db_connection.db_engine_spec.supports_catalog:
-            return {None}
-
         try:
-            # Adding permissions to all catalogs (and all their schemas) can take a long
-            # time (minutes, while importing a chart, eg). If the database does not
-            # support cross-catalog queries (like Postgres), and the multi-catalog
-            # feature is not enabled, then we only need to add permissions to the
-            # default catalog.
-            if (
-                self.db_connection.db_engine_spec.supports_cross_catalog_queries
-                or self.db_connection.allow_multi_catalog
-            ):
-                return self.db_connection.get_all_catalog_names(force=True)
-            else:
-                return {self.db_connection.get_default_catalog()}
+            return self.db_connection.get_all_catalog_names(
+                force=True,
+                ssh_tunnel=self.db_connection_ssh_tunnel,
+            )
         except OAuth2RedirectError:
             # raise OAuth2 exceptions as-is
             raise
@@ -213,7 +212,11 @@ class SyncPermissionsCommand(BaseCommand):
         Helper method to load schemas.
         """
         try:
-            return self.db_connection.get_all_schema_names(force=True, catalog=catalog)
+            return self.db_connection.get_all_schema_names(
+                force=True,
+                catalog=catalog,
+                ssh_tunnel=self.db_connection_ssh_tunnel,
+            )
         except OAuth2RedirectError:
             # raise OAuth2 exceptions as-is
             raise
@@ -246,11 +249,11 @@ class SyncPermissionsCommand(BaseCommand):
         self, catalog: str | None, schemas: Iterable[str]
     ) -> None:
         # rename existing catalog permission
-        new_catalog_perm_name = security_manager.get_catalog_perm(
-            self.db_connection.name,
-            catalog,
-        )
         if catalog:
+            new_catalog_perm_name = security_manager.get_catalog_perm(
+                self.db_connection.name,
+                catalog,
+            )
             new_catalog_vm = add_vm(db.session, security_manager, new_catalog_perm_name)
             perm = security_manager.get_catalog_perm(
                 self.old_db_connection_name,
@@ -303,7 +306,7 @@ def sync_database_permissions_task(
     """
     Celery task that triggers the SyncPermissionsCommand in async mode.
     """
-    with app.test_request_context():
+    with current_app.test_request_context():
         try:
             user = security_manager.get_user_by_username(username)
             if not user:
@@ -318,12 +321,14 @@ def sync_database_permissions_task(
             db_connection = DatabaseDAO.find_by_id(database_id)
             if not db_connection:
                 raise DatabaseNotFoundError()
+            ssh_tunnel = DatabaseDAO.get_ssh_tunnel(database_id)
 
             SyncPermissionsCommand(
                 database_id,
                 username,
                 old_db_connection_name=old_db_connection_name,
                 db_connection=db_connection,
+                ssh_tunnel=ssh_tunnel,
             ).sync_database_permissions()
 
             logger.info(

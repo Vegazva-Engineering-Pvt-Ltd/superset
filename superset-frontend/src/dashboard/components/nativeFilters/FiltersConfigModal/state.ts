@@ -25,26 +25,26 @@ export const useRemoveCurrentFilter = (
   removedFilters: Record<string, FilterRemoval>,
   currentFilterId: string,
   orderedFilters: string[],
-  setCurrentFilterId: (id: string) => void,
+  setCurrentFilterId: Function,
 ) => {
   useEffect(() => {
     // if the currently viewed filter is fully removed, change to another tab
     const currentFilterRemoved = removedFilters[currentFilterId];
     if (currentFilterRemoved && !currentFilterRemoved.isPending) {
-      const nextFilterId = orderedFilters.find(
-        filterId => !removedFilters[filterId] && filterId !== currentFilterId,
-      );
+      const nextFilterId = orderedFilters
+        .flat()
+        .find(
+          filterId => !removedFilters[filterId] && filterId !== currentFilterId,
+        );
 
-      if (nextFilterId) {
-        setCurrentFilterId(nextFilterId);
-      }
+      if (nextFilterId) setCurrentFilterId(nextFilterId);
     }
   }, [currentFilterId, removedFilters, orderedFilters, setCurrentFilterId]);
 };
 
 export const useOpenModal = (
   isOpen: boolean,
-  addFilter: (type: NativeFilterType) => void,
+  addFilter: Function,
   createNewOnOpen?: boolean,
 ) => {
   const wasOpen = usePrevious(isOpen);

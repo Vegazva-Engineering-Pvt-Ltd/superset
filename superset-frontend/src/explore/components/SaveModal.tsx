@@ -22,29 +22,28 @@ import { Dispatch } from 'redux';
 import rison from 'rison';
 import { connect } from 'react-redux';
 import { withRouter, RouteComponentProps } from 'react-router-dom';
+import { InfoTooltipWithTrigger } from '@superset-ui/chart-controls';
 import {
-  InfoTooltip,
-  Button,
-  AsyncSelect,
-  Form,
-  FormItem,
-  Modal,
-  Input,
-  Loading,
-  Divider,
-} from '@superset-ui/core/components';
-import { t, logging } from '@apache-superset/core';
-import { DatasourceType, isDefined, SupersetClient } from '@superset-ui/core';
-import { css, styled, Alert } from '@apache-superset/core/ui';
-import { Radio } from '@superset-ui/core/components/Radio';
+  css,
+  DatasourceType,
+  isDefined,
+  logging,
+  styled,
+  SupersetClient,
+  t,
+} from '@superset-ui/core';
+import { Input } from 'src/components/Input';
+import { Form, FormItem } from 'src/components/Form';
+import Alert from 'src/components/Alert';
+import Modal from 'src/components/Modal';
+import { Radio } from 'src/components/Radio';
+import Button from 'src/components/Button';
+import { AsyncSelect } from 'src/components';
+import Loading from 'src/components/Loading';
 import { canUserEditDashboard } from 'src/dashboard/util/permissionUtils';
 import { setSaveChartModalVisibility } from 'src/explore/actions/saveModalActions';
 import { SaveActionType } from 'src/explore/types';
 import { UserWithPermissionsAndRoles } from 'src/types/bootstrapTypes';
-import {
-  removeChartState,
-  updateChartState,
-} from 'src/dashboard/actions/dashboardState';
 import { Dashboard } from 'src/types/Dashboard';
 
 // Session storage key for recent dashboard
@@ -74,13 +73,13 @@ type SaveModalState = {
 };
 
 export const StyledModal = styled(Modal)`
-  .ant-modal-body {
+  .antd5-modal-body {
     overflow: visible;
   }
   i {
     position: absolute;
-    top: -${({ theme }) => theme.sizeUnit * 5.25}px;
-    left: ${({ theme }) => theme.sizeUnit * 26.75}px;
+    top: -${({ theme }) => theme.gridUnit * 5.25}px;
+    left: ${({ theme }) => theme.gridUnit * 26.75}px;
   }
 `;
 
@@ -166,8 +165,9 @@ class SaveModal extends Component<SaveModalProps, SaveModalState> {
   handleRedirect = (windowLocationSearch: string, chart: any) => {
     const searchParams = new URLSearchParams(windowLocationSearch);
     searchParams.set('save_action', this.state.action);
-
-    searchParams.delete('form_data_key');
+    if (this.state.action !== 'overwrite') {
+      searchParams.delete('form_data_key');
+    }
 
     searchParams.set('slice_id', chart.id.toString());
     return searchParams;
@@ -175,7 +175,6 @@ class SaveModal extends Component<SaveModalProps, SaveModalState> {
 
   async saveOrOverwrite(gotodash: boolean) {
     this.setState({ isLoading: true });
-    this.props.dispatch(updateChartState(this.props.form_data?.table_state));
 
     //  Create or retrieve dashboard
     type DashboardGetResponse = {
@@ -276,7 +275,6 @@ class SaveModal extends Component<SaveModalProps, SaveModalState> {
 
       // Go to new dashboard url
       if (gotodash && dashboard) {
-        this.props.dispatch(removeChartState(value.id));
         this.props.history.push(dashboard.url);
         return;
       }
@@ -356,7 +354,7 @@ class SaveModal extends Component<SaveModalProps, SaveModalState> {
             {t('Save as...')}
           </Radio>
         </FormItem>
-        <Divider />
+        <hr />
         <FormItem label={t('Chart name')} required>
           <Input
             name="new_slice_name"
@@ -369,7 +367,7 @@ class SaveModal extends Component<SaveModalProps, SaveModalState> {
         </FormItem>
         {this.props.datasource?.type === 'query' && (
           <FormItem label={t('Dataset Name')} required>
-            <InfoTooltip
+            <InfoTooltipWithTrigger
               tooltip={t('A reusable dataset will be saved with your chart.')}
               placement="right"
             />
@@ -440,12 +438,7 @@ class SaveModal extends Component<SaveModalProps, SaveModalState> {
 
   renderFooter = () => (
     <div data-test="save-modal-footer">
-      <Button
-        id="btn_cancel"
-        buttonSize="small"
-        onClick={this.onHide}
-        buttonStyle="secondary"
-      >
+      <Button id="btn_cancel" buttonSize="small" onClick={this.onHide}>
         {t('Cancel')}
       </Button>
       <Button

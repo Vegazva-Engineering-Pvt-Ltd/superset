@@ -19,12 +19,11 @@
 // eslint-disable-next-line no-restricted-syntax -- whole React import is required for `ControlPopover.test.tsx` Jest test passing.
 import React, { FC, useCallback, useRef, useEffect, useState } from 'react';
 
-import {
-  Popover,
+import Popover, {
   PopoverProps as BasePopoverProps,
-} from '@superset-ui/core/components';
+} from 'src/components/Popover';
 
-import { TooltipPlacement } from '@superset-ui/core/components/Tooltip/types';
+import { TooltipPlacement } from 'src/components/Tooltip';
 
 const sectionContainerId = 'controlSections';
 export const getSectionContainerElement = () =>
@@ -57,6 +56,7 @@ const ControlPopover: FC<PopoverProps> = ({
   ...props
 }) => {
   const triggerElementRef = useRef<HTMLElement>();
+
   const [visible, setVisible] = useState(
     visibleProp === undefined ? props.defaultOpen : visibleProp,
   );
@@ -64,7 +64,7 @@ const ControlPopover: FC<PopoverProps> = ({
     React.useState<TooltipPlacement>(initialPlacement);
 
   const calculatePlacement = useCallback(() => {
-    if (!triggerElementRef.current || !visible) return;
+    if (!triggerElementRef.current) return;
 
     const { yRatio, xRatio } = getVisibilityRatio(triggerElementRef.current);
 
@@ -86,10 +86,10 @@ const ControlPopover: FC<PopoverProps> = ({
     if (newPlacement !== placement) {
       setPlacement(newPlacement);
     }
-  }, [getVisibilityRatio, visible, placement]);
+  }, [getVisibilityRatio]);
 
   const changeContainerScrollStatus = useCallback(
-    (visible: boolean | undefined) => {
+    visible => {
       const element = getSectionContainerElement();
       if (element) {
         element.style.setProperty(
@@ -105,6 +105,7 @@ const ControlPopover: FC<PopoverProps> = ({
   const handleGetPopupContainer = useCallback(
     (triggerNode: HTMLElement) => {
       triggerElementRef.current = triggerNode;
+
       return getPopupContainer?.(triggerNode) || document.body;
     },
     [calculatePlacement, getPopupContainer],
@@ -115,6 +116,7 @@ const ControlPopover: FC<PopoverProps> = ({
       if (visible === undefined) {
         changeContainerScrollStatus(visible);
       }
+
       setVisible(!!visible);
       props.onOpenChange?.(!!visible);
     },
@@ -129,14 +131,6 @@ const ControlPopover: FC<PopoverProps> = ({
       }
     },
     [props],
-  );
-  const handleAfterOpenChange = useCallback(
-    (open: boolean) => {
-      if (open) {
-        calculatePlacement();
-      }
-    },
-    [calculatePlacement],
   );
 
   useEffect(() => {
@@ -162,34 +156,9 @@ const ControlPopover: FC<PopoverProps> = ({
   }, [handleDocumentKeyDownListener, visible]);
 
   useEffect(() => {
-    if (!visible || !triggerElementRef.current) return () => {};
-
-    const resizeObserver = new ResizeObserver(() => {
-      requestAnimationFrame(() => {
-        calculatePlacement();
-      });
-    });
-
-    const intersectionObserver = new IntersectionObserver(
-      entries => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            calculatePlacement();
-          }
-        });
-      },
-      { threshold: [0, 0.25, 0.5, 0.75, 1] },
-    );
-
-    resizeObserver.observe(
-      triggerElementRef.current.parentElement || document.body,
-    );
-    intersectionObserver.observe(triggerElementRef.current);
-
-    return () => {
-      resizeObserver.disconnect();
-      intersectionObserver.disconnect();
-    };
+    if (visible) {
+      calculatePlacement();
+    }
   }, [visible, calculatePlacement]);
 
   return (
@@ -201,7 +170,6 @@ const ControlPopover: FC<PopoverProps> = ({
       onOpenChange={handleOnVisibleChange}
       getPopupContainer={handleGetPopupContainer}
       destroyTooltipOnHide={destroyTooltipOnHide}
-      afterOpenChange={handleAfterOpenChange}
     />
   );
 };
